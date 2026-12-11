@@ -62,7 +62,7 @@ internal static class OfflinePageBuilder
             ? $"<div class=\"gone\">Đã xóa hoặc đã sửa trên Keep{(string.IsNullOrEmpty(note.DeletedAt) ? "" : " · " + WebUtility.HtmlEncode(note.DeletedAt))}</div>"
             : string.Empty;
         string restoreBtn = note.DeletedOnKeep
-            ? "<button class=\"copy-btn\" type=\"button\" onclick=\"restoreNote(this)\" title=\"Giữ lại như ghi chú thường ở bản Offline\">Khôi phục</button>"
+            ? "<button class=\"copy-btn\" type=\"button\" onclick=\"restoreNote(this)\" title=\"Giữ lại như ghi chú thường ở bản Offline\">Khôi phục</button><button class=\"copy-btn\" type=\"button\" onclick=\"pushBack(this)\" title=\"Tạo lại ghi chú này trên Google Keep\">Lên Keep</button>"
             : string.Empty;
 
         return $"""
@@ -225,6 +225,10 @@ internal static class OfflinePageBuilder
                 function restoreNote(btn) {
                   const id = btn.closest('.card').getAttribute('data-id');
                   if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('restore:' + id);
+                }
+                function pushBack(btn) {
+                  const id = btn.closest('.card').getAttribute('data-id');
+                  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('pushback:' + id);
                 }
                 function filterNotes(q) {
                   const term = (q || '').trim().toLowerCase();

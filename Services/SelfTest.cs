@@ -206,7 +206,7 @@ internal static class SelfTest
             var lab = N("l", "có nhãn"); lab.Labels.Add("việc"); lab.Color = "rgb(119, 23, 46)";
             string html = OfflinePageBuilder.BuildHtml(new NotesSnapshot { Notes = { lab, N("p", "ghim", pinned: true), del } }, "dark");
             Check("có thanh lọc nhãn/ghim/màu/đã xóa", html.Contains("data-t=\"label\"") && html.Contains("data-t=\"pinned\"") && html.Contains("data-t=\"color\"") && html.Contains("data-t=\"deleted\""));
-            Check("thẻ đã xóa có nút Khôi phục", html.Contains("restoreNote(this)") && html.Contains("data-deleted=\"1\""));
+            Check("thẻ đã xóa có nút Khôi phục và Lên Keep", html.Contains("restoreNote(this)") && html.Contains("pushBack(this)") && html.Contains("data-deleted=\"1\""));
             Check("ô tìm ghi số ghi chú còn hiệu lực (2)", html.Contains("Tìm trong 2 ghi chú"));
             if (Environment.GetEnvironmentVariable("KO_DUMP") == "1")   // xuất trang mẫu để xem bằng mắt
             {

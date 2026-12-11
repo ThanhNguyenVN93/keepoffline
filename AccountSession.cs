@@ -35,6 +35,7 @@ internal sealed class AccountSession : IDisposable
     /// <summary>Cảnh báo quan trọng (tiêu đề, nội dung) để MainForm hiện thông báo khay.</summary>
     public event Action<string, string>? Notice;
     private bool _failNotified;
+    private bool _pushing;
 
     public AccountSession(Account account, AppSettings settings)
     {
@@ -128,6 +129,11 @@ internal sealed class AccountSession : IDisposable
         // Chỉ nhận lệnh từ trang Offline (data:), không từ trang Keep
         if (!IsOffline) return;
         string msg = e.TryGetWebMessageAsString() ?? string.Empty;
+        if (msg.StartsWith("pushback:", StringComparison.Ordinal))
+        {
+            _ = RestoreToKeepAsync(msg.Substring(9));
+            return;
+        }
         if (msg.StartsWith("restore:", StringComparison.Ordinal))
         {
             int n = NoteTransfer.Restore(Account.Id, msg.Substring(8));
@@ -145,6 +151,53 @@ internal sealed class AccountSession : IDisposable
         int removed = NoteTransfer.Remove(Account.Id, new[] { id });
         Log.Info($"[{Account.Name}] Xóa {removed} ghi chú offline (từ thẻ)");
         ShowOffline();
+    }
+
+    /// <summary>Tạo lại một ghi chú "đã xóa trên Keep" lên Google Keep rồi gỡ nó khỏi mục đã xóa (snapshot sau sẽ lấy bản mới từ Keep). Lỗi thì giữ nguyên ghi chú và quay về bản Offline.</summary>
+    private async Task RestoreToKeepAsync(string id)
+    {
+        if (_pushing) return;
+        var note = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(Account.Id)).Notes.FirstOrDefault(n => n.Id == id && n.DeletedOnKeep);
+        if (note == null) return;
+
+        var ask = MessageBox.Show(View.FindForm(),
+            "Tạo lại ghi chú này trên Google Keep?\n\nApp sẽ chuyển sang Online và tự thao tác (đừng bấm chuột/bàn phím trong lúc chạy, khoảng vài chục giây).",
+            "Khôi phục lên Keep", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (ask != DialogResult.Yes) return;
+
+        _pushing = true;
+        bool ok = false;
+        try
+        {
+            LoadOnline();
+            int n = await PushNotesAsync(new[] { note });
+            if (n == 1)
+            {
+                ok = true;
+                NoteTransfer.Remove(Account.Id, new[] { id });
+                Log.Info($"[{Account.Name}] Khôi phục lên Keep thành công, đã gỡ khỏi mục đã xóa");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[{Account.Name}] Khôi phục lên Keep lỗi: {ex.Message}");
+            MessageBox.Show(View.FindForm(), "Không tạo lại được trên Keep: " + ex.Message + "\n\nGhi chú vẫn còn trong mục \"Đã xóa\" của bản Offline, bạn có thể thử lại hoặc bấm \"Khôi phục\" để giữ nó ở bản Offline.",
+                "Khôi phục lên Keep", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _pushing = false;
+        }
+
+        if (ok)
+        {
+            await Task.Delay(2500);
+            await SnapshotAsync();   // lấy bản mới từ Keep về bản Offline
+        }
+        else
+        {
+            ShowOffline();   // dự phòng: về lại bản Offline để không kẹt ở trang Keep đang dở
+        }
     }
 
     public void LoadOnline()
@@ -209,7 +262,7 @@ internal sealed class AccountSession : IDisposable
     /// <param name="manual">true khi người dùng tự bấm: nếu số ghi chú sụt mạnh sẽ hỏi lại thay vì bỏ qua.</param>
     public async Task SnapshotAsync(bool manual = false)
     {
-        if (!IsReady || IsOffline || _snapshotRunning) return;
+        if (!IsReady || IsOffline || _snapshotRunning || _pushing) return;
         string url = View.CoreWebView2.Source ?? string.Empty;
         if (!url.StartsWith(KeepUrl, StringComparison.OrdinalIgnoreCase)) return;
 
