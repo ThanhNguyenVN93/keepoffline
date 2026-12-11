@@ -245,3 +245,43 @@ internal sealed class LogoBadge : Control
         e.Graphics.DrawString("K", f, ink, new RectangleF(0, 0, 28, 28), new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
     }
 }
+
+/// <summary>Hàng nút chọn một trong nhiều (nút đang chọn tô vàng).</summary>
+internal sealed class SegmentedControl : FlowLayoutPanel
+{
+    private readonly System.Collections.Generic.List<FlatButton> _buttons = new();
+    private int _selected = -1;
+
+    public SegmentedControl(params string[] items)
+    {
+        AutoSize = true;
+        WrapContents = false;
+        FlowDirection = FlowDirection.LeftToRight;
+        BackColor = Color.Transparent;
+        for (int i = 0; i < items.Length; i++)
+        {
+            int index = i;
+            var b = new FlatButton(items[i]) { Margin = new Padding(0, 0, 6, 0), TabStop = false };
+            b.Click += (_, _) => SelectedIndex = index;
+            _buttons.Add(b);
+            Controls.Add(b);
+        }
+    }
+
+    public int SelectedIndex
+    {
+        get => _selected;
+        set
+        {
+            _selected = value;
+            for (int i = 0; i < _buttons.Count; i++)
+            {
+                bool on = i == value;
+                var b = _buttons[i];
+                b.BackColor = on ? Color.FromArgb(251, 188, 4) : Color.White;
+                b.FlatAppearance.BorderSize = on ? 0 : 1;
+                b.FlatAppearance.MouseOverBackColor = on ? Color.FromArgb(249, 171, 0) : Color.FromArgb(241, 243, 244);
+            }
+        }
+    }
+}

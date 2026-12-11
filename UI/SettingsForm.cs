@@ -13,7 +13,7 @@ internal sealed class SettingsForm : Form
     private readonly AppSettings _settings;
     private readonly CheckBox _autoSync = new() { Text = "Tự lưu snapshot sau khi Google Keep tải xong", AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
     private readonly NumericUpDown _interval = new() { Width = 72, Minimum = 0, Maximum = 1440, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0) };
-    private readonly ComboBox _theme = new() { Width = 260, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Color.White, Margin = new Padding(0, 0, 0, 8) };
+    private readonly SegmentedControl _theme = new("Tự động", "Sáng", "Tối") { Margin = new Padding(0, 0, 0, 10) };
     private readonly CheckBox _startOffline = new() { Text = "Mở ở chế độ Offline khi khởi động", AutoSize = true };
 
     public SettingsForm(AppSettings settings)
@@ -37,8 +37,7 @@ internal sealed class SettingsForm : Form
         body.Controls.Add(sync);
 
         var offline = DialogKit.Card("Bản Offline", CardWidth);
-        _theme.Items.AddRange(new object[] { "Tự động theo hệ thống", "Sáng", "Tối" });
-        offline.Controls.Add(new Label { Text = "Giao diện", AutoSize = true, Margin = new Padding(0, 0, 0, 4) });
+        offline.Controls.Add(new Label { Text = "Giao diện (Tự động = theo Windows)", AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 4) });
         offline.Controls.Add(_theme);
         offline.Controls.Add(_startOffline);
         body.Controls.Add(offline);
