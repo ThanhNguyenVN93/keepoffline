@@ -44,4 +44,15 @@ internal static class NoteTransfer
         }
         return (added, skipped);
     }
+
+    /// <summary>Xóa ghi chú khỏi bản sao lưu cục bộ (không đụng tới Google Keep online).</summary>
+    public static int Remove(string accountId, IEnumerable<string> ids)
+    {
+        string path = AppPaths.NotesPath(accountId);
+        var snapshot = NoteCryptoStorage.LoadDecrypted(path);
+        var set = new HashSet<string>(ids);
+        int n = snapshot.Notes.RemoveAll(x => set.Contains(x.Id));
+        if (n > 0) NoteCryptoStorage.SaveEncrypted(snapshot, path);
+        return n;
+    }
 }

@@ -85,6 +85,10 @@ internal sealed class TransferForm : Form
         selectAll.Click += (_, _) => SetAll(pane, true);
         selectNone.Click += (_, _) => SetAll(pane, false);
         pane.Count = new Label { Text = "", AutoSize = true, Top = 46, Left = 160, ForeColor = p.Muted };
+        var del = new LinkLabel { Text = "🗑 Xóa đã chọn", Top = 46, AutoSize = true, LinkColor = Color.IndianRed, ActiveLinkColor = Color.Red, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        top.Resize += (_, _) => del.Left = top.Width - del.Width;
+        del.Click += (_, _) => DeleteChecked(pane);
+        top.Controls.Add(del);
         top.Controls.Add(selectAll);
         top.Controls.Add(selectNone);
         top.Controls.Add(pane.Count);
@@ -238,6 +242,24 @@ internal sealed class TransferForm : Form
         LoadPane(to);
         ShowMessage($"Đã chép {added} ghi chú vào bản sao lưu của \"{dst.Name}\"" + (skipped > 0 ? $", bỏ qua {skipped} ghi chú đã có." : ".") +
                     " Để đưa lên Google Keep: mở bản Offline của tài khoản đích → Copy → dán vào Keep.");
+    }
+
+    private void DeleteChecked(Pane pane)
+    {
+        var acc = pane.Account;
+        var notes = Checked(pane);
+        if (acc == null || notes.Count == 0)
+        {
+            ShowMessage("Hãy tick ghi chú cần xóa khỏi bản sao lưu.");
+            return;
+        }
+        var ask = MessageBox.Show(this,
+            $"Xóa {notes.Count} ghi chú khỏi bản sao lưu offline của \"{acc.Name}\"?\n\nChỉ xóa bản lưu trên máy; ghi chú trên Google Keep không bị đụng tới (nếu còn trên Keep, lần đồng bộ sau sẽ lưu lại).",
+            "Xóa ghi chú offline", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (ask != DialogResult.Yes) return;
+        int n = NoteTransfer.Remove(acc.Id, notes.Select(x => x.Id));
+        foreach (var p in new[] { _left, _right }) if (p.Account?.Id == acc.Id) LoadPane(p);
+        ShowMessage($"Đã xóa {n} ghi chú khỏi bản sao lưu của \"{acc.Name}\".");
     }
 
     private async Task PushSelectedAsync()
