@@ -65,6 +65,28 @@ internal static class SelfTest
 
     private static void RunAll(string tmp)
     {
+        Case("đa ngôn ngữ", () =>
+        {
+            try
+            {
+                Loc.Init("en");
+                Check("Loc: dịch Hủy → Cancel", Loc.T("Hủy") == "Cancel");
+                Check("Loc: thiếu bản dịch thì trả nguyên câu gốc", Loc.T("không có trong từ điển") == "không có trong từ điển");
+                Check("Loc.F điền tham số", Loc.F("Offline · {0} ghi chú", 5) == "Offline · 5 notes");
+                var bad = new List<string>();
+                foreach (var kv in LocEn.Map)
+                {
+                    int a = System.Text.RegularExpressions.Regex.Matches(kv.Key, @"(?<!\{)\{\d+").Count;
+                    int b = System.Text.RegularExpressions.Regex.Matches(kv.Value, @"(?<!\{)\{\d+").Count;
+                    if (string.IsNullOrWhiteSpace(kv.Value) || a != b) bad.Add(kv.Key);
+                }
+                Check("Loc: bản dịch đủ và khớp số tham số {n}", bad.Count == 0, string.Join(" | ", bad));
+                Loc.Init("vi");
+                Check("Loc: tiếng Việt giữ nguyên", Loc.T("Hủy") == "Hủy");
+            }
+            finally { Loc.Init("vi"); }
+        });
+
         Case("Lưu/đọc mã hóa", () =>
         {
             string p = AppPaths.NotesPath("t1");

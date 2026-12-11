@@ -8,7 +8,27 @@
     <Nullable>enable</Nullable>
     <AssemblyName>KeepOffline</AssemblyName>
     <RootNamespace>KeepOffline</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+
+    <!-- Thông tin assembly (hiện ở Properties > Details của KeepOffline.exe) -->
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <Product>Keep Offline</Product>
+    <AssemblyTitle>Keep Offline</AssemblyTitle>
+    <Description>Google Keep với bản sao lưu offline mã hóa DPAPI, nhiều tài khoản, đồng bộ/sao lưu/xuất nhập ghi chú.</Description>
+    <Company>Keep Offline</Company>
+    <Authors>Nguyen Thanh</Authors>
+    <Copyright>Copyright © 2026 Nguyen Thanh</Copyright>
+    <NeutralLanguage>vi</NeutralLanguage>
+    <InformationalVersion>1.1.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\app-256.png" LogicalName="KeepOffline.favicon.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />

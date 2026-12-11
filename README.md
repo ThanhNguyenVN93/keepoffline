@@ -60,6 +60,11 @@ Giao diện 2 panel: **sidebar trái** (danh sách tài khoản, `Thêm tài kho
 - **Kiểm tra tương thích đẩy Keep**: menu chuột phải tài khoản → dò các nút Keep mà việc đẩy cần (không tạo ghi chú).
 - **Kiểm thử tự động**: `KeepOffline.exe --selftest` chạy ~45 kiểm tra trên dữ liệu tạm (không đụng dữ liệu thật), kết quả ở `%TEMP%\keepoffline-selftest.txt`, mã thoát 0 = đạt.
 
+### Biểu tượng, ngôn ngữ, thông tin assembly
+- **Biểu tượng**: `Assets/app.ico` (tạo bằng `tools/make-icon.ps1`) dùng đồng bộ cho exe, cửa sổ chính, mọi hộp thoại, khay hệ thống và favicon của trang Offline.
+- **Ngôn ngữ**: Cài đặt > Giao diện > Ngôn ngữ (Auto theo Windows / Tiếng Việt / English), cần mở lại app. Khóa dịch là câu tiếng Việt gốc (`Loc.T`, bản dịch ở `LocEn.cs`); thiếu bản dịch thì hiện tiếng Việt. Nhật ký (log) luôn tiếng Việt.
+- **Assembly info**: khai báo trong `frm_keepoffline.csproj` (Version 1.1.0, Product, Company, Copyright, Description), xem ở Properties > Details của `KeepOffline.exe`.
+
 ### Cài đặt
 Tự lưu snapshot sau khi Keep tải xong · chu kỳ tự đồng bộ (phút) · giao diện bản Offline (tự động/sáng/tối) · mở ở chế độ Offline khi khởi động · mở thư mục dữ liệu.
 

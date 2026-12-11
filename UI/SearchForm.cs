@@ -29,11 +29,12 @@ internal sealed class SearchForm : Form
     public SearchForm(List<Account> accounts)
     {
         var p = Theme.Current;
-        DialogKit.Setup(this, "Tìm trong mọi tài khoản", 860, 620);
+        DialogKit.Setup(this, Loc.T("Tìm trong mọi tài khoản"), 860, 620);
         FormBorderStyle = FormBorderStyle.Sizable;
+        AppIcon.Apply(this);
         MaximizeBox = true;
         MinimumSize = new Size(640, 460);
-        DialogKit.AddHeader(this, "Tìm trong mọi tài khoản");
+        DialogKit.AddHeader(this, Loc.T("Tìm trong mọi tài khoản"));
 
         foreach (var a in accounts)
         {
@@ -48,9 +49,9 @@ internal sealed class SearchForm : Form
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 52, BackColor = p.Header };
         bottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 1, BackColor = p.Line });
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(14, 8, 14, 0), BackColor = Color.Transparent };
-        var copy = new FlatButton("Copy nội dung");
-        var open = new FlatButton("Mở bản Offline của tài khoản này", primary: true);
-        var close = new FlatButton("Đóng") { DialogResult = DialogResult.Cancel };
+        var copy = new FlatButton(Loc.T("Copy nội dung"));
+        var open = new FlatButton(Loc.T("Mở bản Offline của tài khoản này"), primary: true);
+        var close = new FlatButton(Loc.T("Đóng")) { DialogResult = DialogResult.Cancel };
         copy.Click += (_, _) => { if (_detail.Text.Length > 0) Clipboard.SetText(_detail.Text); };
         open.Click += (_, _) =>
         {
@@ -64,8 +65,8 @@ internal sealed class SearchForm : Form
 
         _list.BackColor = p.Input;
         _list.ForeColor = p.Text;
-        _list.Columns.Add("Tài khoản", 170);
-        _list.Columns.Add("Ghi chú", 600);
+        _list.Columns.Add(Loc.T("Tài khoản"), 170);
+        _list.Columns.Add(Loc.T("Ghi chú"), 600);
         _list.Resize += (_, _) => { if (_list.ClientSize.Width > 220) _list.Columns[1].Width = _list.ClientSize.Width - 174; };
         _list.SelectedIndexChanged += (_, _) => ShowDetail();
         _list.DoubleClick += (_, _) => { if (Selected() is { } h) { OpenAccountId = h.Account.Id; DialogResult = DialogResult.OK; } };
@@ -119,7 +120,7 @@ internal sealed class SearchForm : Form
             if (terms.Length > 0 && !terms.All(t => hay.Contains(t))) continue;
             string head = !string.IsNullOrWhiteSpace(h.Note.Title) ? h.Note.Title
                 : !string.IsNullOrWhiteSpace(h.Note.Content) ? h.Note.Content
-                : h.Note.Checklist.Count > 0 ? h.Note.Checklist[0].Text : "(trống)";
+                : h.Note.Checklist.Count > 0 ? h.Note.Checklist[0].Text : Loc.T("(trống)");
             head = head.Replace("\r", " ").Replace("\n", " ").Trim();
             if (head.Length > 90) head = head.Substring(0, 90) + "…";
             var item = new ListViewItem(h.Account.Name) { Tag = h };
@@ -128,7 +129,7 @@ internal sealed class SearchForm : Form
             if (++n >= 300) break;
         }
         _list.EndUpdate();
-        _count.Text = $"{n} / {_all.Count} ghi chú";
+        _count.Text = Loc.F("{0} / {1} ghi chú", n, _all.Count);
         _detail.Text = string.Empty;
     }
 
@@ -141,7 +142,7 @@ internal sealed class SearchForm : Form
         if (!string.IsNullOrWhiteSpace(n.Title)) sb.AppendLine(n.Title).AppendLine();
         if (!string.IsNullOrWhiteSpace(n.Content)) sb.AppendLine(n.Content.Replace("\r", string.Empty).Replace("\n", Environment.NewLine));
         foreach (var c in n.Checklist) sb.AppendLine((c.Checked ? "☑ " : "☐ ") + c.Text);
-        if (n.Labels.Count > 0) sb.AppendLine().AppendLine("Nhãn: " + string.Join(", ", n.Labels));
+        if (n.Labels.Count > 0) sb.AppendLine().AppendLine(Loc.T("Nhãn: ") + string.Join(", ", n.Labels));
         _detail.Text = sb.ToString().TrimEnd();
     }
 }

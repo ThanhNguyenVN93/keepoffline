@@ -26,8 +26,8 @@ internal sealed class AccountSession : IDisposable
     public WebView2 View { get; } = new() { Dock = DockStyle.Fill, Visible = false };
     public bool IsOffline { get; private set; }
     public StatusKind Kind { get; private set; } = StatusKind.Info;
-    public string StatusText { get; private set; } = "Chưa mở";
-    public string SubText { get; private set; } = "Chưa mở";
+    public string StatusText { get; private set; } = Loc.T("Chưa mở");
+    public string SubText { get; private set; } = Loc.T("Chưa mở");
     public bool IsReady => View.CoreWebView2 != null;
 
     public event Action<AccountSession>? Changed;
@@ -80,7 +80,7 @@ internal sealed class AccountSession : IDisposable
         if (_started) return;
         _started = true;
 
-        SetStatus("Đang khởi tạo...", StatusKind.Info, "Đang khởi tạo...");
+        SetStatus(Loc.T("Đang khởi tạo..."), StatusKind.Info, Loc.T("Đang khởi tạo..."));
         try
         {
             AppPaths.EnsureDirectories();
@@ -110,7 +110,7 @@ internal sealed class AccountSession : IDisposable
         {
             _started = false;
             Log.Error($"[{Account.Name}] Khởi tạo WebView2", ex);
-            SetStatus("Lỗi khởi tạo WebView2", StatusKind.Info, "Lỗi: " + ex.Message);
+            SetStatus(Loc.T("Lỗi khởi tạo WebView2"), StatusKind.Info, Loc.T("Lỗi: ") + ex.Message);
             return;
         }
 
@@ -145,8 +145,8 @@ internal sealed class AccountSession : IDisposable
         string id = msg.Substring(4);
 
         var ask = MessageBox.Show(View.FindForm(),
-            "Xóa ghi chú này khỏi bản sao lưu offline?\n\nChỉ xóa bản lưu trên máy; nếu ghi chú còn trên Google Keep, lần đồng bộ sau sẽ lưu lại.",
-            "Xóa ghi chú offline", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            Loc.T("Xóa ghi chú này khỏi bản sao lưu offline?\n\nChỉ xóa bản lưu trên máy; nếu ghi chú còn trên Google Keep, lần đồng bộ sau sẽ lưu lại."),
+            Loc.T("Xóa ghi chú offline"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (ask != DialogResult.Yes) return;
         int removed = NoteTransfer.Remove(Account.Id, new[] { id });
         Log.Info($"[{Account.Name}] Xóa {removed} ghi chú offline (từ thẻ)");
@@ -161,8 +161,8 @@ internal sealed class AccountSession : IDisposable
         if (note == null) return;
 
         var ask = MessageBox.Show(View.FindForm(),
-            "Tạo lại ghi chú này trên Google Keep?\n\nApp sẽ chuyển sang Online và tự thao tác (đừng bấm chuột/bàn phím trong lúc chạy, khoảng vài chục giây).",
-            "Khôi phục lên Keep", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            Loc.T("Tạo lại ghi chú này trên Google Keep?\n\nApp sẽ chuyển sang Online và tự thao tác (đừng bấm chuột/bàn phím trong lúc chạy, khoảng vài chục giây)."),
+            Loc.T("Khôi phục lên Keep"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (ask != DialogResult.Yes) return;
 
         _pushing = true;
@@ -190,8 +190,8 @@ internal sealed class AccountSession : IDisposable
         catch (Exception ex)
         {
             Log.Warn($"[{Account.Name}] Khôi phục lên Keep lỗi: {ex.Message}");
-            MessageBox.Show(View.FindForm(), "Không tạo lại được trên Keep: " + ex.Message + "\n\nGhi chú vẫn còn trong mục \"Đã xóa\" của bản Offline, bạn có thể thử lại hoặc bấm \"Khôi phục\" để giữ nó ở bản Offline.",
-                "Khôi phục lên Keep", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(View.FindForm(), Loc.T("Không tạo lại được trên Keep: ") + ex.Message + Loc.T("\n\nGhi chú vẫn còn trong mục \"Đã xóa\" của bản Offline, bạn có thể thử lại hoặc bấm \"Khôi phục\" để giữ nó ở bản Offline."),
+                Loc.T("Khôi phục lên Keep"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
         {
@@ -206,7 +206,7 @@ internal sealed class AccountSession : IDisposable
         if (!IsReady) return;
         IsOffline = false;
         Log.Info($"[{Account.Name}] Tải Google Keep online");
-        SetStatus("Đang tải Google Keep...", StatusKind.Info, "Đang tải...");
+        SetStatus(Loc.T("Đang tải Google Keep..."), StatusKind.Info, Loc.T("Đang tải..."));
         View.CoreWebView2.Navigate(KeepUrl);
     }
 
@@ -217,7 +217,7 @@ internal sealed class AccountSession : IDisposable
         var snapshot = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(Account.Id));
         View.CoreWebView2.NavigateToString(OfflinePageBuilder.BuildHtml(snapshot, Theme.Mode));
         Log.Info($"[{Account.Name}] Hiển thị bản Offline ({snapshot.Notes.Count} ghi chú)");
-        SetStatus($"Offline · {snapshot.Notes.Count} ghi chú", StatusKind.Offline, $"Offline · {snapshot.Notes.Count} ghi chú");
+        SetStatus(Loc.F("Offline · {0} ghi chú", snapshot.Notes.Count), StatusKind.Offline, Loc.F("Offline · {0} ghi chú", snapshot.Notes.Count));
     }
 
     /// <summary>Dựng lại trang Offline nếu đang hiển thị (sau khi dữ liệu thay đổi).</summary>
@@ -256,7 +256,7 @@ internal sealed class AccountSession : IDisposable
         }
         else
         {
-            SetStatus("Vui lòng đăng nhập Google", StatusKind.Info, "Chưa đăng nhập");
+            SetStatus(Loc.T("Vui lòng đăng nhập Google"), StatusKind.Info, Loc.T("Chưa đăng nhập"));
         }
     }
 
@@ -296,14 +296,14 @@ internal sealed class AccountSession : IDisposable
                 int oldCount = SnapshotMerge.ActiveCount(oldNotes);
                 if (SnapshotMerge.IsSuspiciousDrop(oldCount, notes.Count))
                 {
-                    string msg = $"Keep online chỉ đọc được {notes.Count} ghi chú, trong khi bản Offline đang có {oldCount}.";
+                    string msg = Loc.F("Keep online chỉ đọc được {0} ghi chú, trong khi bản Offline đang có {1}.", notes.Count, oldCount);
                     Log.Warn($"[{Account.Name}] Snapshot sụt bất thường: {notes.Count}/{oldCount}");
-                    bool accept = manual && MessageBox.Show(msg + "\n\nCó thể trang chưa tải hết, hoặc bạn đã xóa nhiều ghi chú.\nVẫn ghi đè bản Offline? (bản cũ vẫn được lưu trong Lịch sử)",
+                    bool accept = manual && MessageBox.Show(msg + Loc.T("\n\nCó thể trang chưa tải hết, hoặc bạn đã xóa nhiều ghi chú.\nVẫn ghi đè bản Offline? (bản cũ vẫn được lưu trong Lịch sử)"),
                         "Keep Offline", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
                     if (!accept)
                     {
-                        if (!manual) Notice?.Invoke("Keep Offline - đã giữ bản cũ", $"{Account.Name}: Keep chỉ đọc được {notes.Count}/{oldCount} ghi chú nên không ghi đè. Mở app và bấm Lưu snapshot nếu bạn thật sự đã xóa.");
-                        SetStatus("Online · Bỏ qua lưu (số ghi chú sụt bất thường)", StatusKind.Online, "Online · giữ bản cũ");
+                        if (!manual) Notice?.Invoke(Loc.T("Keep Offline - đã giữ bản cũ"), Loc.F("{0}: Keep chỉ đọc được {1}/{2} ghi chú nên không ghi đè. Mở app và bấm Lưu snapshot nếu bạn thật sự đã xóa.", Account.Name, notes.Count, oldCount));
+                        SetStatus(Loc.T("Online · Bỏ qua lưu (số ghi chú sụt bất thường)"), StatusKind.Online, Loc.T("Online · giữ bản cũ"));
                         return;
                     }
                 }
@@ -314,14 +314,14 @@ internal sealed class AccountSession : IDisposable
                 int active = merged.Count(n => !n.DeletedOnKeep);
                 int kept = merged.Count - active;
                 Log.Info($"[{Account.Name}] Snapshot: lưu {active} ghi chú" + (kept > 0 ? $" (+{kept} đã xóa trên Keep)" : ""));
-                SetStatus($"Online · Đã lưu {active} ghi chú", StatusKind.Online, $"Online · {active} ghi chú");
+                SetStatus(Loc.F("Online · Đã lưu {0} ghi chú", active), StatusKind.Online, Loc.F("Online · {0} ghi chú", active));
                 _failNotified = false;
             }
         }
         catch (Exception ex)
         {
             Log.Warn($"[{Account.Name}] Snapshot lỗi: {ex.Message}");
-            if (manual && !_failNotified) { _failNotified = true; Notice?.Invoke("Keep Offline - lưu snapshot lỗi", $"{Account.Name}: {ex.Message}"); }
+            if (manual && !_failNotified) { _failNotified = true; Notice?.Invoke(Loc.T("Keep Offline - lưu snapshot lỗi"), $"{Account.Name}: {ex.Message}"); }
             // Giữ nguyên trạng thái nếu trang chưa render xong
         }
         finally
@@ -344,7 +344,7 @@ internal sealed class AccountSession : IDisposable
         catch (Exception ex)
         {
             Log.Error($"[{Account.Name}] Đẩy Keep lỗi", ex);
-            Notice?.Invoke("Keep Offline - đẩy lên Keep lỗi", $"{Account.Name}: {ex.Message}. Giao diện Keep có thể đã đổi; dùng \"Kiểm tra tương thích đẩy Keep\" trong menu tài khoản.");
+            Notice?.Invoke(Loc.T("Keep Offline - đẩy lên Keep lỗi"), Loc.F("{0}: {1}. Giao diện Keep có thể đã đổi; dùng \"Kiểm tra tương thích đẩy Keep\" trong menu tài khoản.", Account.Name, ex.Message));
             throw;
         }
     }

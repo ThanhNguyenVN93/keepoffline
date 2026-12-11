@@ -15,6 +15,7 @@ internal static class DialogKit
         f.MaximizeBox = false;
         f.MinimizeBox = false;
         f.ShowInTaskbar = false;
+        AppIcon.Apply(f);
         f.ClientSize = new Size(width, height);
         f.Font = new Font("Segoe UI", 9.5f);
         f.BackColor = p.Page;
@@ -42,7 +43,7 @@ internal static class DialogKit
     }
 
     /// <summary>Chân trang với 2 nút; trả về (Lưu, Hủy).</summary>
-    public static (FlatButton ok, FlatButton cancel) AddFooter(Form f, string okText = "Lưu")
+    public static (FlatButton ok, FlatButton cancel) AddFooter(Form f, string? okText = null)
     {
         var p = Theme.Current;
         var footer = new Panel { Dock = DockStyle.Bottom, Height = 60, BackColor = p.Header };
@@ -55,8 +56,8 @@ internal static class DialogKit
             Padding = new Padding(14, 13, 14, 0),
             BackColor = Color.Transparent
         };
-        var ok = new FlatButton(okText, primary: true) { DialogResult = DialogResult.OK, MinimumSize = new Size(88, 34) };
-        var cancel = new FlatButton("Hủy") { DialogResult = DialogResult.Cancel, MinimumSize = new Size(88, 34) };
+        var ok = new FlatButton(okText ?? Loc.T("Lưu"), primary: true) { DialogResult = DialogResult.OK, MinimumSize = new Size(88, 34) };
+        var cancel = new FlatButton(Loc.T("Hủy")) { DialogResult = DialogResult.Cancel, MinimumSize = new Size(88, 34) };
         flow.Controls.Add(ok);      // RightToLeft: nút đầu tiên nằm ngoài cùng bên phải
         flow.Controls.Add(cancel);
         footer.Controls.Add(flow);

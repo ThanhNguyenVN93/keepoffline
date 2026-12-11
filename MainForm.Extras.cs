@@ -100,7 +100,7 @@ public sealed partial class MainForm
             if (!_hotkeyFallbackNotified)
             {
                 _hotkeyFallbackNotified = true;
-                ShowNotice("Keep Offline", "Ctrl+Alt+K đang bị app khác dùng. Phím tắt mở app là Ctrl+Alt+Shift+K.");
+                ShowNotice("Keep Offline", Loc.T("Ctrl+Alt+K đang bị app khác dùng. Phím tắt mở app là Ctrl+Alt+Shift+K."));
             }
         }
         else
@@ -125,12 +125,12 @@ public sealed partial class MainForm
     private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)
     {
         if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLock || e.Reason == Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect)
-            LockForWindows("Windows khóa màn hình");
+            LockForWindows(Loc.T("Windows khóa màn hình"));
     }
 
     private void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
     {
-        if (e.Mode == Microsoft.Win32.PowerModes.Suspend) LockForWindows("máy chuyển sang ngủ");
+        if (e.Mode == Microsoft.Win32.PowerModes.Suspend) LockForWindows(Loc.T("máy chuyển sang ngủ"));
     }
 
     private void LockForWindows(string why)
@@ -172,14 +172,14 @@ public sealed partial class MainForm
         try
         {
             var (files, dir, warning) = await Task.Run(() => AutoBackup.Run(_settings));
-            if (warning != null) ShowNotice("Keep Offline - sao lưu có cảnh báo", warning);
-            if (manual) MessageBox.Show(this, $"Đã sao lưu {files} tệp vào:\n{dir}" + (warning != null ? "\n\n" + warning : ""), "Sao lưu", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (warning != null) ShowNotice(Loc.T("Keep Offline - sao lưu có cảnh báo"), warning);
+            if (manual) MessageBox.Show(this, Loc.F("Đã sao lưu {0} tệp vào:\n{1}", files, dir) + (warning != null ? "\n\n" + warning : ""), Loc.T("Sao lưu"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
             Log.Error("Sao lưu tự động lỗi", ex);
-            ShowNotice("Keep Offline - sao lưu lỗi", ex.Message);
-            if (manual) MessageBox.Show(this, "Sao lưu lỗi: " + ex.Message, "Sao lưu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            ShowNotice(Loc.T("Keep Offline - sao lưu lỗi"), ex.Message);
+            if (manual) MessageBox.Show(this, Loc.T("Sao lưu lỗi: ") + ex.Message, Loc.T("Sao lưu"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally { _backupRunning = false; }
     }
@@ -191,16 +191,16 @@ public sealed partial class MainForm
         var acc = _settings.Accounts.FirstOrDefault(a => a.Id == accountId);
         if (acc == null) return;
         var notes = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(acc.Id)).Notes;
-        if (notes.Count == 0) { MessageBox.Show(this, "Tài khoản này chưa có ghi chú nào để xuất.", "Xuất file", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        if (notes.Count == 0) { MessageBox.Show(this, Loc.T("Tài khoản này chưa có ghi chú nào để xuất."), Loc.T("Xuất file"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
 
         var warn = MessageBox.Show(this,
-            "File xuất ra KHÔNG được mã hóa: ai mở được file là đọc được toàn bộ ghi chú (kể cả mật khẩu bạn lưu trong ghi chú).\n\nNếu cần an toàn hãy dùng Xuất / Nhập (.keepoffline, có mật khẩu).\n\nVẫn xuất file đọc được?",
-            "Xuất file đọc được", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            Loc.T("File xuất ra KHÔNG được mã hóa: ai mở được file là đọc được toàn bộ ghi chú (kể cả mật khẩu bạn lưu trong ghi chú).\n\nNếu cần an toàn hãy dùng Xuất / Nhập (.keepoffline, có mật khẩu).\n\nVẫn xuất file đọc được?"),
+            Loc.T("Xuất file đọc được"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (warn != DialogResult.Yes) return;
 
         using var dlg = new SaveFileDialog
         {
-            Title = "Xuất ghi chú",
+            Title = Loc.T("Xuất ghi chú"),
             Filter = "Markdown (*.md)|*.md|JSON (*.json)|*.json",
             FileName = "keep-" + new string(acc.Name.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()) + "-" + DateTime.Now.ToString("yyyyMMdd")
         };
@@ -218,12 +218,12 @@ public sealed partial class MainForm
             }
             string written = NoteExport.WriteWithFallback(dlg.FileName, content);
             Log.Info($"[{acc.Name}] Xuất {notes.Count} ghi chú ra file đọc được");
-            MessageBox.Show(this, "Đã xuất ra:\n" + written, "Xuất file", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Loc.T("Đã xuất ra:\n") + written, Loc.T("Xuất file"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
             Log.Error("Xuất file lỗi", ex);
-            MessageBox.Show(this, "Không xuất được file: " + ex.Message, "Xuất file", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, Loc.T("Không xuất được file: ") + ex.Message, Loc.T("Xuất file"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -235,7 +235,7 @@ public sealed partial class MainForm
         if (s == null) return;
         if (!s.IsReady || s.IsOffline)
         {
-            MessageBox.Show(this, "Hãy chọn tài khoản này ở chế độ Online (trang Keep đã tải xong) rồi thử lại.", "Kiểm tra tương thích", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Loc.T("Hãy chọn tài khoản này ở chế độ Online (trang Keep đã tải xong) rồi thử lại."), Loc.T("Kiểm tra tương thích"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         Cursor = Cursors.WaitCursor;
@@ -246,14 +246,14 @@ public sealed partial class MainForm
             var sb = new StringBuilder();
             foreach (var (name, ok) in res) sb.AppendLine((ok ? "✓ " : "✗ ") + name);
             sb.AppendLine();
-            sb.Append(allOk ? "Giao diện Keep vẫn khớp, tính năng đẩy lên Keep dùng bình thường." : "Một số phần của giao diện Keep đã đổi: đẩy lên Keep có thể thiếu ghim/màu/nhãn hoặc lỗi. Hãy báo để cập nhật.");
+            sb.Append(allOk ? Loc.T("Giao diện Keep vẫn khớp, tính năng đẩy lên Keep dùng bình thường.") : Loc.T("Một số phần của giao diện Keep đã đổi: đẩy lên Keep có thể thiếu ghim/màu/nhãn hoặc lỗi. Hãy báo để cập nhật."));
             Log.Info($"[{s.Account.Name}] Kiểm tra tương thích đẩy Keep: " + string.Join(", ", res.Select(r => r.name + "=" + (r.ok ? "ok" : "LỖI"))));
-            MessageBox.Show(this, sb.ToString(), "Kiểm tra tương thích đẩy Keep", MessageBoxButtons.OK, allOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            MessageBox.Show(this, sb.ToString(), Loc.T("Kiểm tra tương thích đẩy Keep"), MessageBoxButtons.OK, allOk ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
         catch (Exception ex)
         {
             Log.Error("Kiểm tra tương thích lỗi", ex);
-            MessageBox.Show(this, "Không kiểm tra được: " + ex.Message, "Kiểm tra tương thích", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, Loc.T("Không kiểm tra được: ") + ex.Message, Loc.T("Kiểm tra tương thích"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally { Cursor = Cursors.Default; }
     }

@@ -14,7 +14,7 @@ internal sealed class PromptForm : Form
         DialogKit.AddHeader(this, title);
 
         var body = DialogKit.Body();
-        var card = DialogKit.Card("Thông tin", 372);
+        var card = DialogKit.Card(Loc.T("Thông tin"), 372);
         card.Controls.Add(new Label { Text = label, AutoSize = true, MaximumSize = new Size(340, 0) });
         _input.Text = initial;
         _input.UseSystemPasswordChar = password;

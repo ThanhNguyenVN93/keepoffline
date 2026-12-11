@@ -60,28 +60,28 @@ internal sealed class KeepPusher
         var result = new List<(string, bool)>();
         async Task<bool> Has(string expr) => await EvalAsync($"!!({expr})") == "true";
 
-        try { await WaitReadyAsync(); result.Add(("Trang Keep + ô \"Take a note\"", true)); }
-        catch { result.Add(("Trang Keep + ô \"Take a note\"", false)); return result; }
+        try { await WaitReadyAsync(); result.Add((Loc.T("Trang Keep + ô \"Take a note\""), true)); }
+        catch { result.Add((Loc.T("Trang Keep + ô \"Take a note\""), false)); return result; }
 
         try
         {
             await EvalAsync($"document.querySelector('{Placeholder}').click()");
             await Task.Delay(800);
-            result.Add(("Ô tiêu đề", await Has("[...document.querySelectorAll('[role=textbox][aria-label=Title]')].find(e=>e.getBoundingClientRect().width>0)")));
-            result.Add(("Nút Pin (ghim)", await Has(TopButton("Pin"))));
-            result.Add(("Nút Background options (màu)", await Has(TopButton("Background options"))));
+            result.Add((Loc.T("Ô tiêu đề"), await Has("[...document.querySelectorAll('[role=textbox][aria-label=Title]')].find(e=>e.getBoundingClientRect().width>0)")));
+            result.Add((Loc.T("Nút Pin (ghim)"), await Has(TopButton("Pin"))));
+            result.Add((Loc.T("Nút Background options (màu)"), await Has(TopButton("Background options"))));
             bool more = await Has(TopButton("More"));
-            result.Add(("Nút More (menu)", more));
+            result.Add((Loc.T("Nút More (menu)"), more));
             if (more)
             {
                 await ClickAsync(TopButton("More"));
                 await Task.Delay(500);
-                result.Add(("Mục \"Add label\"", await Has("[...document.querySelectorAll('[role=menuitem]')].find(e=>e.innerText.trim()==='Add label')")));
-                result.Add(("Mục \"Show checkboxes\"", await Has("[...document.querySelectorAll('[role=menuitem]')].find(e=>e.innerText.trim()==='Show checkboxes')")));
+                result.Add((Loc.T("Mục \"Add label\""), await Has("[...document.querySelectorAll('[role=menuitem]')].find(e=>e.innerText.trim()==='Add label')")));
+                result.Add((Loc.T("Mục \"Show checkboxes\""), await Has("[...document.querySelectorAll('[role=menuitem]')].find(e=>e.innerText.trim()==='Show checkboxes')")));
                 await PressKeyAsync("Escape", "Escape", 27);
                 await Task.Delay(300);
             }
-            result.Add(("Nút Close", await Has("[...document.querySelectorAll('[role=button]')].find(e=>e.innerText&&e.innerText.trim()==='Close'&&e.getBoundingClientRect().width>0)")));
+            result.Add((Loc.T("Nút Close"), await Has("[...document.querySelectorAll('[role=button]')].find(e=>e.innerText&&e.innerText.trim()==='Close'&&e.getBoundingClientRect().width>0)")));
         }
         finally
         {
@@ -102,7 +102,7 @@ internal sealed class KeepPusher
             }
             await Task.Delay(500);
         }
-        throw new InvalidOperationException("Chưa mở được trang Google Keep (kiểm tra đăng nhập/mạng).");
+        throw new InvalidOperationException(Loc.T("Chưa mở được trang Google Keep (kiểm tra đăng nhập/mạng)."));
     }
 
     private async Task PushOneAsync(NoteItem note)
@@ -112,7 +112,7 @@ internal sealed class KeepPusher
 
         if (!string.IsNullOrEmpty(note.Title))
         {
-            await RequireClickAsync("[...document.querySelectorAll('[role=textbox][aria-label=Title]')].find(e=>e.getBoundingClientRect().width>0)", "ô tiêu đề");
+            await RequireClickAsync("[...document.querySelectorAll('[role=textbox][aria-label=Title]')].find(e=>e.getBoundingClientRect().width>0)", Loc.T("ô tiêu đề"));
             await InsertTextAsync(note.Title);
         }
 
@@ -125,7 +125,7 @@ internal sealed class KeepPusher
 
         if (lines.Count > 0)
         {
-            await RequireClickAsync($"[...document.querySelectorAll('{Placeholder}')].find(e=>e.getBoundingClientRect().width>0)", "ô nội dung");
+            await RequireClickAsync($"[...document.querySelectorAll('{Placeholder}')].find(e=>e.getBoundingClientRect().width>0)", Loc.T("ô nội dung"));
             for (int i = 0; i < lines.Count; i++)
             {
                 if (i > 0) await PressEnterAsync();
@@ -230,7 +230,7 @@ internal sealed class KeepPusher
         const string menu = "[...document.querySelectorAll('[role=menu]')].find(m=>m.querySelector('input[aria-label=\"Enter label name\"]'))";
         string esc = _json.Serialize(label);
         bool clicked = await ClickAsync($"(()=>{{const m={menu}; if(!m) return null; return [...m.querySelectorAll('[role=button],[role=menuitemcheckbox],[role=checkbox],[role=option],div')].find(e=>e.getBoundingClientRect().width>0&&e.getAttribute('aria-label')==='Create label '+{esc}) || [...m.querySelectorAll('div,span')].find(e=>e.children.length===0&&e.innerText&&e.innerText.trim()==={esc}&&!e.closest('[role=button]'))}})()");
-        if (!clicked) throw new InvalidOperationException($"Không tạo/chọn được nhãn \"{label}\".");
+        if (!clicked) throw new InvalidOperationException(Loc.F("Không tạo/chọn được nhãn \"{0}\".", label));
         await Task.Delay(600);
 
         // Đóng menu nhãn nếu còn mở (Escape chỉ đóng menu; nếu đóng luôn trình soạn thì ghi chú vẫn được lưu)
@@ -245,10 +245,10 @@ internal sealed class KeepPusher
 
     private async Task MenuItemAsync(string text)
     {
-        await RequireClickAsync(TopButton("More"), "nút More");
+        await RequireClickAsync(TopButton("More"), Loc.T("nút More"));
         await Task.Delay(400);
         string esc = _json.Serialize(text);
-        await RequireClickAsync($"[...document.querySelectorAll('[role=menuitem]')].find(e=>e.innerText&&e.innerText.trim()==={esc})", $"mục \"{text}\"");
+        await RequireClickAsync($"[...document.querySelectorAll('[role=menuitem]')].find(e=>e.innerText&&e.innerText.trim()==={esc})", Loc.F("mục \"{0}\"", text));
     }
 
     private async Task CloseEditorAsync()
@@ -274,7 +274,7 @@ internal sealed class KeepPusher
     private async Task RequireClickAsync(string elementExpr, string what)
     {
         if (!await ClickAsync(elementExpr))
-            throw new InvalidOperationException($"Không tìm thấy {what} của Keep (giao diện có thể đã đổi).");
+            throw new InvalidOperationException(Loc.F("Không tìm thấy {0} của Keep (giao diện có thể đã đổi).", what));
     }
 
     private async Task<bool> ClickAsync(string elementExpr)

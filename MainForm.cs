@@ -21,7 +21,7 @@ public sealed partial class MainForm : Form
     private readonly Panel _list = new() { Dock = DockStyle.Fill, AutoScroll = true };
     private readonly Panel _sideTop = new() { Dock = DockStyle.Top, Height = 64 };
     private readonly Label _sideBrand = new() { Text = "Keep Offline", Left = 54, Top = 19, AutoSize = true, Font = new Font("Segoe UI Semibold", 12.5f) };
-    private readonly Label _caption = new() { Text = "TÀI KHOẢN", Dock = DockStyle.Top, Height = 26, Padding = new Padding(20, 6, 0, 0), Font = new Font("Segoe UI Semibold", 8f) };
+    private readonly Label _caption = new() { Text = Loc.T("TÀI KHOẢN"), Dock = DockStyle.Top, Height = 26, Padding = new Padding(20, 6, 0, 0), Font = new Font("Segoe UI Semibold", 8f) };
     private readonly Panel _sideBottom = new() { Dock = DockStyle.Bottom, Height = 196, Padding = new Padding(12, 8, 12, 12) };
     private readonly Panel _sideSpacer = new() { Dock = DockStyle.Top, Height = 8 };
     private readonly Panel _headerDivider = new() { Dock = DockStyle.Bottom, Height = 1 };
@@ -30,9 +30,9 @@ public sealed partial class MainForm : Form
     private readonly Panel _header = new() { Dock = DockStyle.Top, Height = 56 };
     private readonly Label _title = new() { AutoSize = true, Left = 20, Top = 14, Font = new Font("Segoe UI Semibold", 12.5f) };
     private readonly StatusPill _status = new() { Top = 15 };
-    private readonly FlatButton _btnSnapshot = new("Lưu snapshot", primary: true);
-    private readonly FlatButton _btnToggle = new("Bản Offline");
-    private readonly FlatButton _btnReload = new("Tải lại Keep");
+    private readonly FlatButton _btnSnapshot = new(Loc.T("Lưu snapshot"), primary: true);
+    private readonly FlatButton _btnToggle = new(Loc.T("Bản Offline"));
+    private readonly FlatButton _btnReload = new(Loc.T("Tải lại Keep"));
     private readonly ContextMenuStrip _itemMenu = new();
     private readonly Timer _syncTimer = new();
     private string _menuAccountId = string.Empty;
@@ -98,6 +98,7 @@ public sealed partial class MainForm : Form
         };
         _idleTimer.Start();
         BuildTray();
+        UI.AppIcon.Apply(this);
         InitExtras();
         KeyPreview = true;
         KeyDown += async (_, e) =>
@@ -147,15 +148,15 @@ public sealed partial class MainForm : Form
         _sideTop.Controls.Add(new LogoBadge { Left = 18, Top = 18 });
         _sideTop.Controls.Add(_sideBrand);
 
-        var btnAdd = new FlatButton("＋  Thêm tài khoản", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
-        var btnSettings = new FlatButton("⚙  Cài đặt", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
-        var btnSearch = new FlatButton("🔍  Tìm trong mọi tài khoản", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
-        var btnTransfer = new FlatButton("⇄  Xuất / Nhập ghi chú", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        var btnAdd = new FlatButton(Loc.T("＋  Thêm tài khoản"), dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        var btnSettings = new FlatButton(Loc.T("⚙  Cài đặt"), dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        var btnSearch = new FlatButton(Loc.T("🔍  Tìm trong mọi tài khoản"), dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        var btnTransfer = new FlatButton(Loc.T("⇄  Xuất / Nhập ghi chú"), dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         btnAdd.Click += async (_, _) => await AddAccountAsync();
         btnTransfer.Click += async (_, _) => await OpenTransferAsync();
         btnSearch.Click += async (_, _) => await OpenSearchAsync();
         btnSettings.Click += (_, _) => OpenSettings();
-        _btnLock = new FlatButton("🔒  Khóa ngay", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        _btnLock = new FlatButton(Loc.T("🔒  Khóa ngay"), dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         _btnLock.Click += (_, _) => LockNow();
         _sideBottom.Controls.Add(_btnLock);
         _sideBottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
@@ -205,23 +206,23 @@ public sealed partial class MainForm : Form
             {
                 var item = new ToolStripMenuItem(sess.Account.Name) { Checked = sess == _current };
                 item.Click += async (_, _) => { ShowFromTray(); await SelectAsync(sess); };   // bấm thẳng tên tài khoản = mở tài khoản đó
-                item.DropDownItems.Add("Mở (Online)", null, async (_, _) => { ShowFromTray(); await SelectAsync(sess); if (sess.IsOffline) sess.Toggle(); });
-                item.DropDownItems.Add("Mở bản Offline", null, async (_, _) => { ShowFromTray(); await SelectAsync(sess); if (!sess.IsOffline) sess.ShowOffline(); });
-                var snap = item.DropDownItems.Add("Lưu snapshot ngay", null, async (_, _) => await sess.SnapshotAsync(manual: true));
+                item.DropDownItems.Add(Loc.T("Mở (Online)"), null, async (_, _) => { ShowFromTray(); await SelectAsync(sess); if (sess.IsOffline) sess.Toggle(); });
+                item.DropDownItems.Add(Loc.T("Mở bản Offline"), null, async (_, _) => { ShowFromTray(); await SelectAsync(sess); if (!sess.IsOffline) sess.ShowOffline(); });
+                var snap = item.DropDownItems.Add(Loc.T("Lưu snapshot ngay"), null, async (_, _) => await sess.SnapshotAsync(manual: true));
                 snap.Enabled = sess.IsReady && !sess.IsOffline;
                 menu.Items.Add(item);
             }
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Sao lưu ngay", null, async (_, _) => { ShowFromTray(); await RunBackupAsync(manual: true); });
-            menu.Items.Add("Tìm trong mọi tài khoản", null, async (_, _) => { ShowFromTray(); if (!_lockScreen.Visible) await OpenSearchAsync(); });
-            if (AppLock.IsEnabled(_settings)) menu.Items.Add("Khóa ngay", null, (_, _) => { ShowFromTray(); LockNow(); });
+            menu.Items.Add(Loc.T("Sao lưu ngay"), null, async (_, _) => { ShowFromTray(); await RunBackupAsync(manual: true); });
+            menu.Items.Add(Loc.T("Tìm trong mọi tài khoản"), null, async (_, _) => { ShowFromTray(); if (!_lockScreen.Visible) await OpenSearchAsync(); });
+            if (AppLock.IsEnabled(_settings)) menu.Items.Add(Loc.T("Khóa ngay"), null, (_, _) => { ShowFromTray(); LockNow(); });
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Thoát hẳn", null, (_, _) => { _reallyExit = true; Close(); });
+            menu.Items.Add(Loc.T("Thoát hẳn"), null, (_, _) => { _reallyExit = true; Close(); });
         };
         rebuild();
         _tray = new NotifyIcon
         {
-            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
+            Icon = UI.AppIcon.Icon,
             Text = "Keep Offline",
             Visible = true
         };
@@ -256,7 +257,7 @@ public sealed partial class MainForm : Form
             if (!_trayHintShown && _tray != null)
             {
                 _trayHintShown = true;
-                _tray.ShowBalloonTip(3000, "Keep Offline", "Vẫn chạy nền để đồng bộ. Chuột phải biểu tượng ở khay để thoát hẳn.", ToolTipIcon.Info);
+                _tray.ShowBalloonTip(3000, "Keep Offline", Loc.T("Vẫn chạy nền để đồng bộ. Chuột phải biểu tượng ở khay để thoát hẳn."), ToolTipIcon.Info);
             }
             return;
         }
@@ -307,17 +308,17 @@ public sealed partial class MainForm : Form
         _header.Controls.Add(_headerDivider);
         _header.Controls.Add(_title);
         _header.Controls.Add(_status);
-        _status.Set("Chưa chọn tài khoản", StatusKind.Info);
+        _status.Set(Loc.T("Chưa chọn tài khoản"), StatusKind.Info);
     }
 
     private void BuildContextMenu()
     {
-        var rename = new ToolStripMenuItem("Đổi tên...");
-        var folder = new ToolStripMenuItem("Mở thư mục dữ liệu tài khoản");
-        var history = new ToolStripMenuItem("Lịch sử bản sao lưu...");
-        var export = new ToolStripMenuItem("Xuất ra file đọc được (Markdown/JSON)...");
-        var compat = new ToolStripMenuItem("Kiểm tra tương thích đẩy Keep");
-        var remove = new ToolStripMenuItem("Xóa tài khoản...");
+        var rename = new ToolStripMenuItem(Loc.T("Đổi tên..."));
+        var folder = new ToolStripMenuItem(Loc.T("Mở thư mục dữ liệu tài khoản"));
+        var history = new ToolStripMenuItem(Loc.T("Lịch sử bản sao lưu..."));
+        var export = new ToolStripMenuItem(Loc.T("Xuất ra file đọc được (Markdown/JSON)..."));
+        var compat = new ToolStripMenuItem(Loc.T("Kiểm tra tương thích đẩy Keep"));
+        var remove = new ToolStripMenuItem(Loc.T("Xóa tài khoản..."));
         export.Click += (_, _) => ExportReadable(_menuAccountId);
         compat.Click += async (_, _) => await CheckPushCompatAsync(_menuAccountId);
         folder.Click += (_, _) =>
@@ -402,7 +403,7 @@ public sealed partial class MainForm : Form
 
     private async Task AddAccountAsync()
     {
-        string? name = PromptForm.Ask(this, "Thêm tài khoản", "Tên gợi nhớ cho tài khoản (ví dụ: Cá nhân, Công việc):", $"Tài khoản {_sessions.Count + 1}");
+        string? name = PromptForm.Ask(this, Loc.T("Thêm tài khoản"), Loc.T("Tên gợi nhớ cho tài khoản (ví dụ: Cá nhân, Công việc):"), Loc.F("Tài khoản {0}", _sessions.Count + 1));
         if (name == null) return;
 
         var acc = new Account { Id = AppSettings.NewAccountId(), Name = name };
@@ -416,7 +417,7 @@ public sealed partial class MainForm : Form
     {
         var s = _sessions.FirstOrDefault(x => x.Account.Id == id);
         if (s == null) return;
-        string? name = PromptForm.Ask(this, "Đổi tên tài khoản", "Tên mới:", s.Account.Name);
+        string? name = PromptForm.Ask(this, Loc.T("Đổi tên tài khoản"), Loc.T("Tên mới:"), s.Account.Name);
         if (name == null) return;
         s.Account.Name = name;
         _settings.Save();
@@ -429,13 +430,13 @@ public sealed partial class MainForm : Form
         if (s == null) return;
         if (_sessions.Count == 1)
         {
-            MessageBox.Show(this, "Cần giữ lại ít nhất một tài khoản.", "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Loc.T("Cần giữ lại ít nhất một tài khoản."), "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
         var confirm = MessageBox.Show(this,
-            $"Xóa tài khoản \"{s.Account.Name}\"?\n\nPhiên đăng nhập và bản sao lưu ghi chú của tài khoản này sẽ bị xóa khỏi máy. Không thể hoàn tác (ghi chú trên Google Keep vẫn còn nguyên).",
-            "Xóa tài khoản", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            Loc.F("Xóa tài khoản \"{0}\"?\n\nPhiên đăng nhập và bản sao lưu ghi chú của tài khoản này sẽ bị xóa khỏi máy. Không thể hoàn tác (ghi chú trên Google Keep vẫn còn nguyên).", s.Account.Name),
+            Loc.T("Xóa tài khoản"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
         if (confirm != DialogResult.Yes) return;
 
         bool wasCurrent = _current == s;
@@ -472,7 +473,7 @@ public sealed partial class MainForm : Form
         }
         if (!ok)
         {
-            MessageBox.Show(this, "Đã gỡ tài khoản khỏi danh sách nhưng chưa xóa hết được thư mục dữ liệu (đang bị khóa). Bạn có thể xóa thủ công trong thư mục dữ liệu ở phần Cài đặt.", "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Loc.T("Đã gỡ tài khoản khỏi danh sách nhưng chưa xóa hết được thư mục dữ liệu (đang bị khóa). Bạn có thể xóa thủ công trong thư mục dữ liệu ở phần Cài đặt."), "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 
@@ -480,7 +481,7 @@ public sealed partial class MainForm : Form
     {
         Log.Info($"Yêu cầu đẩy {notes.Count} ghi chú lên tài khoản {accountId}");
         var target = _sessions.FirstOrDefault(x => x.Account.Id == accountId)
-            ?? throw new InvalidOperationException("Không tìm thấy tài khoản.");
+            ?? throw new InvalidOperationException(Loc.T("Không tìm thấy tài khoản."));
         await SelectAsync(target);
         if (target.IsOffline) target.LoadOnline();
         int n = await target.PushNotesAsync(notes, progress);
@@ -521,9 +522,22 @@ public sealed partial class MainForm : Form
 
     private void OpenSettings()
     {
+        string oldLang = _settings.Language;
         using var dlg = new SettingsForm(_settings);
         if (dlg.ShowDialog(this) == DialogResult.OK)
         {
+            if (!string.Equals(oldLang, _settings.Language, StringComparison.OrdinalIgnoreCase)
+                && MessageBox.Show(this, Loc.T("Mở lại app để đổi ngôn ngữ?"), "Keep Offline", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            {
+                try
+                {
+                    // chờ bản này thoát hẳn (mutex một bản chạy) rồi mới mở bản mới
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & start \"\" \"" + Application.ExecutablePath + "\"") { CreateNoWindow = true, UseShellExecute = false });
+                    _reallyExit = true; Close();
+                    return;
+                }
+                catch (Exception ex) { Log.Warn("Không tự mở lại được app: " + ex.Message); }
+            }
             ApplySyncTimer();
             RefreshLockButton();
             RegisterGlobalHotkey();
@@ -564,7 +578,7 @@ public sealed partial class MainForm : Form
         _title.Text = _current.Account.Name;
         _status.Left = _title.Right + 14;
         _status.Set(_current.StatusText, _current.Kind);
-        _btnToggle.Text = _current.IsOffline ? "Về Online" : "Bản Offline";
+        _btnToggle.Text = _current.IsOffline ? Loc.T("Về Online") : Loc.T("Bản Offline");
         _title.PerformLayout();
         _status.Left = _title.Left + TextRenderer.MeasureText(_title.Text, _title.Font).Width + 24;
     }

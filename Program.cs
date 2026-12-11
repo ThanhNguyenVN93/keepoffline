@@ -14,6 +14,7 @@ internal static class Program
         if (args.Contains("--selftest")) return Services.SelfTest.Run();
 
         Services.Log.Init();
+        try { Loc.Init(Services.AppSettings.Load().Language); } catch { Loc.Init("auto"); }
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Services.Log.Error("Lỗi không bắt được", e.ExceptionObject as Exception);
         Application.ThreadException += (_, e) => Services.Log.Error("Lỗi giao diện", e.Exception);
         Application.ApplicationExit += (_, _) => Services.Log.Info("=== Thoát ===");

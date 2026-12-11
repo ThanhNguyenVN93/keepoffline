@@ -14,9 +14,9 @@ internal static class NoteExport
     {
         var list = notes.ToList();
         var sb = new StringBuilder();
-        sb.AppendLine($"# Ghi chú Keep - {accountName}");
+        sb.AppendLine(Loc.F("# Ghi chú Keep - {0}", accountName));
         sb.AppendLine();
-        sb.AppendLine($"_Xuất lúc {DateTime.Now:yyyy-MM-dd HH:mm:ss}, {list.Count(n => !n.DeletedOnKeep)} ghi chú_");
+        sb.AppendLine(Loc.F("_Xuất lúc {0:yyyy-MM-dd HH:mm:ss}, {1} ghi chú_", DateTime.Now, list.Count(n => !n.DeletedOnKeep)));
         AppendGroup(sb, list.Where(n => !n.DeletedOnKeep).ToList());
         var deleted = list.Where(n => n.DeletedOnKeep).ToList();
         if (deleted.Count > 0)
@@ -24,7 +24,7 @@ internal static class NoteExport
             sb.AppendLine();
             sb.AppendLine("---");
             sb.AppendLine();
-            sb.AppendLine("## Đã xóa / bản cũ trên Keep");
+            sb.AppendLine(Loc.T("## Đã xóa / bản cũ trên Keep"));
             AppendGroup(sb, deleted);
         }
         return sb.ToString();
@@ -35,11 +35,11 @@ internal static class NoteExport
         foreach (var n in notes.OrderByDescending(x => x.IsPinned))
         {
             sb.AppendLine();
-            string title = string.IsNullOrWhiteSpace(n.Title) ? "(không tiêu đề)" : n.Title.Trim();
+            string title = string.IsNullOrWhiteSpace(n.Title) ? Loc.T("(không tiêu đề)") : n.Title.Trim();
             sb.AppendLine("## " + (n.IsPinned ? "📌 " : "") + title.Replace("\r", " ").Replace("\n", " "));
-            if (n.Labels.Count > 0) sb.AppendLine("Nhãn: " + string.Join(", ", n.Labels.Select(l => "`" + l + "`")));
-            if (!string.IsNullOrEmpty(n.ImportedFrom)) sb.AppendLine("Nguồn: " + n.ImportedFrom);
-            if (n.DeletedOnKeep && !string.IsNullOrEmpty(n.DeletedAt)) sb.AppendLine("Đã xóa/đổi lúc: " + n.DeletedAt);
+            if (n.Labels.Count > 0) sb.AppendLine(Loc.T("Nhãn: ") + string.Join(", ", n.Labels.Select(l => "`" + l + "`")));
+            if (!string.IsNullOrEmpty(n.ImportedFrom)) sb.AppendLine(Loc.T("Nguồn: ") + n.ImportedFrom);
+            if (n.DeletedOnKeep && !string.IsNullOrEmpty(n.DeletedAt)) sb.AppendLine(Loc.T("Đã xóa/đổi lúc: ") + n.DeletedAt);
             if (!string.IsNullOrWhiteSpace(n.Content)) { sb.AppendLine(); sb.AppendLine(n.Content.TrimEnd()); }
             if (n.Checklist.Count > 0)
             {

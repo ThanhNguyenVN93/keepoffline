@@ -72,7 +72,7 @@ internal static class NotePackage
         int headerLen = Magic.Length + 16 + 16;
         if (all.Length < headerLen + 16 + 32 || Encoding.ASCII.GetString(all, 0, Magic.Length) != Magic)
         {
-            throw new InvalidDataException("Không phải file .keepoffline hợp lệ.");
+            throw new InvalidDataException(Loc.T("Không phải file .keepoffline hợp lệ."));
         }
 
         byte[] salt = new byte[16];
@@ -92,7 +92,7 @@ internal static class NotePackage
             byte[] expected = hmac.ComputeHash(body);
             int diff = 0;
             for (int i = 0; i < 32; i++) diff |= expected[i] ^ tag[i];
-            if (diff != 0) throw new InvalidDataException("Sai mật khẩu hoặc file bị hỏng.");
+            if (diff != 0) throw new InvalidDataException(Loc.T("Sai mật khẩu hoặc file bị hỏng."));
         }
 
         byte[] plain;
@@ -108,7 +108,7 @@ internal static class NotePackage
         }
         catch (CryptographicException)
         {
-            throw new InvalidDataException("Sai mật khẩu hoặc file bị hỏng.");
+            throw new InvalidDataException(Loc.T("Sai mật khẩu hoặc file bị hỏng."));
         }
 
         return Serializer.Deserialize<PackageData>(Encoding.UTF8.GetString(plain)) ?? new PackageData();

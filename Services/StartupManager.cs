@@ -32,7 +32,7 @@ internal static class StartupManager
         {
             try { using var k = Registry.CurrentUser.OpenSubKey(RunKey, true); k?.DeleteValue(ValueName, false); } catch (Exception ex) { Log.Warn("Gỡ khóa Run lỗi: " + ex.Message); }
             try { if (File.Exists(ShortcutPath)) File.Delete(ShortcutPath); } catch (Exception ex) { Log.Warn("Xóa shortcut Startup lỗi: " + ex.Message); }
-            return "đã tắt";
+            return Loc.T("đã tắt");
         }
 
         try
@@ -47,7 +47,7 @@ internal static class StartupManager
             Log.Warn("Ghi khóa Run lỗi (" + ex.Message + "), dùng shortcut Startup");
         }
 
-        var shell = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Không tạo được shortcut Startup.");
+        var shell = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException(Loc.T("Không tạo được shortcut Startup."));
         object sh = Activator.CreateInstance(shell)!;
         object link = shell.InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, sh, new object[] { ShortcutPath })!;
         var lt = link.GetType();

@@ -37,27 +37,28 @@ internal sealed class TransferForm : Form
         _accounts = accounts;
         _push = push;
         var p = Theme.Current;
-        DialogKit.Setup(this, "Xuất / Nhập ghi chú", 1040, 640);
+        DialogKit.Setup(this, Loc.T("Xuất / Nhập ghi chú"), 1040, 640);
         FormBorderStyle = FormBorderStyle.Sizable;
+        AppIcon.Apply(this);
         MaximizeBox = true;
         MinimumSize = new Size(860, 520);
         ClientSize = new Size(1040, 640);
-        DialogKit.AddHeader(this, "Xuất / Nhập ghi chú");
+        DialogKit.AddHeader(this, Loc.T("Xuất / Nhập ghi chú"));
         BuildFooter(p);
 
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(16, 12, 16, 8), BackColor = p.Page };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 74));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        grid.Controls.Add(BuildPane(_left, "NGUỒN", 0), 0, 0);
+        grid.Controls.Add(BuildPane(_left, Loc.T("NGUỒN"), 0), 0, 0);
         grid.Controls.Add(BuildCenter(p), 1, 0);
-        grid.Controls.Add(BuildPane(_right, "ĐÍCH", Math.Min(1, _accounts.Count - 1)), 2, 0);
+        grid.Controls.Add(BuildPane(_right, Loc.T("ĐÍCH"), Math.Min(1, _accounts.Count - 1)), 2, 0);
         Controls.Add(grid);
         grid.BringToFront();
 
         LoadPane(_left);
         LoadPane(_right);
-        ShowMessage("Chọn ghi chú ở bên nguồn rồi bấm  →  để chép vào bản sao lưu của tài khoản đích.");
+        ShowMessage(Loc.T("Chọn ghi chú ở bên nguồn rồi bấm  →  để chép vào bản sao lưu của tài khoản đích."));
     }
 
     // ───────────── Dựng giao diện ─────────────
@@ -81,12 +82,12 @@ internal sealed class TransferForm : Form
         top.Controls.Add(pane.Combo);
         top.Resize += (_, _) => pane.Combo.Width = top.Width;
 
-        var selectAll = new LinkLabel { Text = "Chọn tất cả", Left = 0, Top = 46, AutoSize = true, LinkColor = p.Muted, ActiveLinkColor = p.Text };
-        var selectNone = new LinkLabel { Text = "Bỏ chọn", Left = 86, Top = 46, AutoSize = true, LinkColor = p.Muted, ActiveLinkColor = p.Text };
+        var selectAll = new LinkLabel { Text = Loc.T("Chọn tất cả"), Left = 0, Top = 46, AutoSize = true, LinkColor = p.Muted, ActiveLinkColor = p.Text };
+        var selectNone = new LinkLabel { Text = Loc.T("Bỏ chọn"), Left = 86, Top = 46, AutoSize = true, LinkColor = p.Muted, ActiveLinkColor = p.Text };
         selectAll.Click += (_, _) => SetAll(pane, true);
         selectNone.Click += (_, _) => SetAll(pane, false);
         pane.Count = new Label { Text = "", AutoSize = true, Top = 46, Left = 160, ForeColor = p.Muted };
-        var del = new LinkLabel { Text = "🗑 Xóa đã chọn", Top = 46, AutoSize = true, LinkColor = Color.IndianRed, ActiveLinkColor = Color.Red, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        var del = new LinkLabel { Text = Loc.T("🗑 Xóa đã chọn"), Top = 46, AutoSize = true, LinkColor = Color.IndianRed, ActiveLinkColor = Color.Red, Anchor = AnchorStyles.Top | AnchorStyles.Right };
         top.Resize += (_, _) => del.Left = top.Width - del.Width;
         del.Click += (_, _) => DeleteChecked(pane);
         top.Controls.Add(del);
@@ -100,8 +101,8 @@ internal sealed class TransferForm : Form
             BorderStyle = BorderStyle.None, BackColor = p.Input, ForeColor = p.Text, MultiSelect = false, HideSelection = false,
             Font = new Font("Segoe UI", 9.5f)
         };
-        pane.List.Columns.Add("Ghi chú", 360);
-        pane.List.Columns.Add("Nguồn", 110);
+        pane.List.Columns.Add(Loc.T("Ghi chú"), 360);
+        pane.List.Columns.Add(Loc.T("Nguồn"), 110);
         pane.List.Resize += (_, _) =>
         {
             if (pane.List.Columns.Count == 2 && pane.List.ClientSize.Width > 160)
@@ -139,12 +140,12 @@ internal sealed class TransferForm : Form
         msgHost.Controls.Add(_message);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(14, 6, 14, 0), BackColor = Color.Transparent };
-        var export = new FlatButton("Xuất gói…");
-        var import = new FlatButton("Nhập gói…");
-        var openKeep = new FlatButton("Mở Keep của tài khoản đích");
-        _pushBtn = new FlatButton("Đẩy lên Keep (tự động)", primary: true);
+        var export = new FlatButton(Loc.T("Xuất gói…"));
+        var import = new FlatButton(Loc.T("Nhập gói…"));
+        var openKeep = new FlatButton(Loc.T("Mở Keep của tài khoản đích"));
+        _pushBtn = new FlatButton(Loc.T("Đẩy lên Keep (tự động)"), primary: true);
         _pushBtn.Click += async (_, _) => await PushSelectedAsync();
-        var close = new FlatButton("Đóng", primary: true) { DialogResult = DialogResult.OK, MinimumSize = new Size(88, 34) };
+        var close = new FlatButton(Loc.T("Đóng"), primary: true) { DialogResult = DialogResult.OK, MinimumSize = new Size(88, 34) };
         export.Click += (_, _) => ExportPackage();
         import.Click += (_, _) => ImportPackage();
         openKeep.Click += (_, _) =>
@@ -162,11 +163,11 @@ internal sealed class TransferForm : Form
         footer.Controls.Add(buttons);
 
         var quick = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Padding = new Padding(14, 4, 14, 0), BackColor = Color.Transparent };
-        quick.Controls.Add(new Label { Text = "Đồng bộ nhanh · chỉ ghi chú có nhãn:", AutoSize = true, ForeColor = p.Muted, Margin = new Padding(6, 9, 6, 0) });
+        quick.Controls.Add(new Label { Text = Loc.T("Đồng bộ nhanh · chỉ ghi chú có nhãn:"), AutoSize = true, ForeColor = p.Muted, Margin = new Padding(6, 9, 6, 0) });
         _labelFilter = new ComboBox { Width = 190, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = p.Input, ForeColor = p.Text, Margin = new Padding(0, 5, 10, 0) };
-        _labelFilter.Items.Add("(tất cả ghi chú)");
+        _labelFilter.Items.Add(Loc.T("(tất cả ghi chú)"));
         _labelFilter.SelectedIndex = 0;
-        var quickBtn = new FlatButton("⚡ Đồng bộ nhanh: nguồn → đích") { Margin = new Padding(0, 1, 0, 0) };
+        var quickBtn = new FlatButton(Loc.T("⚡ Đồng bộ nhanh: nguồn → đích")) { Margin = new Padding(0, 1, 0, 0) };
         quickBtn.Click += async (_, _) => await QuickSyncAsync();
         quick.Controls.Add(_labelFilter);
         quick.Controls.Add(quickBtn);
@@ -211,7 +212,7 @@ internal sealed class TransferForm : Form
         if (_labelFilter == null) return;
         string? keep = _labelFilter.SelectedIndex > 0 ? _labelFilter.SelectedItem as string : null;
         _labelFilter.Items.Clear();
-        _labelFilter.Items.Add("(tất cả ghi chú)");
+        _labelFilter.Items.Add(Loc.T("(tất cả ghi chú)"));
         var src = _left.Account == null ? null : NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(_left.Account.Id));
         if (src != null)
         {
@@ -227,7 +228,7 @@ internal sealed class TransferForm : Form
         var src = _left.Account;
         var dst = _right.Account;
         if (src == null || dst == null) return;
-        if (src.Id == dst.Id) { ShowMessage("Nguồn và đích đang là cùng một tài khoản."); return; }
+        if (src.Id == dst.Id) { ShowMessage(Loc.T("Nguồn và đích đang là cùng một tài khoản.")); return; }
 
         string? label = _labelFilter.SelectedIndex > 0 ? _labelFilter.SelectedItem as string : null;
         var srcNotes = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(src.Id)).Notes.Where(n => !n.DeletedOnKeep).ToList();
@@ -235,13 +236,13 @@ internal sealed class TransferForm : Form
         var missing = srcNotes.Where(n => !have.Contains(n.Id) && (label == null || n.Labels.Contains(label))).ToList();
         if (missing.Count == 0)
         {
-            ShowMessage($"\"{dst.Name}\" đã có đủ ghi chú của \"{src.Name}\"" + (label != null ? $" (nhãn {label})" : "") + ", không có gì mới để đồng bộ.");
+            ShowMessage(Loc.F("\"{0}\" đã có đủ ghi chú của \"{1}\"", dst.Name, src.Name) + (label != null ? Loc.F(" (nhãn {0})", label) : "") + Loc.T(", không có gì mới để đồng bộ."));
             return;
         }
 
         var ask = MessageBox.Show(this,
-            $"Đồng bộ {missing.Count} ghi chú mới từ \"{src.Name}\" sang \"{dst.Name}\"?\n\n• Chép vào bản sao lưu của \"{dst.Name}\"\n• Rồi tự động tạo trên Google Keep của \"{dst.Name}\" (đừng thao tác chuột/bàn phím trong lúc chạy).",
-            "Đồng bộ nhanh", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            Loc.F("Đồng bộ {0} ghi chú mới từ \"{1}\" sang \"{2}\"?\n\n• Chép vào bản sao lưu của \"{3}\"\n• Rồi tự động tạo trên Google Keep của \"{4}\" (đừng thao tác chuột/bàn phím trong lúc chạy).", missing.Count, src.Name, dst.Name, dst.Name, dst.Name),
+            Loc.T("Đồng bộ nhanh"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (ask != DialogResult.Yes) return;
 
         _pushBtn.Enabled = false;
@@ -250,14 +251,14 @@ internal sealed class TransferForm : Form
             var (added, _) = NoteTransfer.Merge(dst.Id, missing, src.Name);
             LoadPane(_right);
             Log.Info($"Đồng bộ nhanh \"{src.Name}\" → \"{dst.Name}\": {added} ghi chú mới" + (label != null ? $", nhãn {label}" : ""));
-            int n = await _push(dst.Id, missing, (d, t) => ShowMessage($"Đang đẩy lên Keep… {d}/{t}"));
+            int n = await _push(dst.Id, missing, (d, t) => ShowMessage(Loc.F("Đang đẩy lên Keep… {0}/{1}", d, t)));
             LoadPane(_right);
-            ShowMessage($"Đồng bộ nhanh xong: chép {added} ghi chú và tạo {n} ghi chú trên Keep của \"{dst.Name}\".");
+            ShowMessage(Loc.F("Đồng bộ nhanh xong: chép {0} ghi chú và tạo {1} ghi chú trên Keep của \"{2}\".", added, n, dst.Name));
         }
         catch (Exception ex)
         {
             Log.Error("Đồng bộ nhanh thất bại", ex);
-            ShowMessage("Đã chép vào bản sao lưu nhưng chưa đẩy được lên Keep: " + ex.Message);
+            ShowMessage(Loc.T("Đã chép vào bản sao lưu nhưng chưa đẩy được lên Keep: ") + ex.Message);
         }
         finally
         {
@@ -269,7 +270,7 @@ internal sealed class TransferForm : Form
     {
         string head = !string.IsNullOrWhiteSpace(n.Title) ? n.Title
             : !string.IsNullOrWhiteSpace(n.Content) ? n.Content
-            : n.Checklist.Count > 0 ? n.Checklist[0].Text : "(trống)";
+            : n.Checklist.Count > 0 ? n.Checklist[0].Text : Loc.T("(trống)");
         head = head.Replace("\r", " ").Replace("\n", " ").Trim();
         if (head.Length > 70) head = head.Substring(0, 70) + "…";
         return (n.IsPinned ? "📌 " : "") + head;
@@ -279,7 +280,7 @@ internal sealed class TransferForm : Form
     {
         int total = pane.List.Items.Count;
         int sel = pane.List.CheckedItems.Count;
-        pane.Count.Text = $"· {sel}/{total} ghi chú được chọn";
+        pane.Count.Text = Loc.F("· {0}/{1} ghi chú được chọn", sel, total);
     }
 
     private static void SetAll(Pane pane, bool state)
@@ -301,20 +302,20 @@ internal sealed class TransferForm : Form
         if (src == null || dst == null) return;
         if (src.Id == dst.Id)
         {
-            ShowMessage("Nguồn và đích đang là cùng một tài khoản, hãy chọn tài khoản khác.");
+            ShowMessage(Loc.T("Nguồn và đích đang là cùng một tài khoản, hãy chọn tài khoản khác."));
             return;
         }
         var notes = Checked(from);
         if (notes.Count == 0)
         {
-            ShowMessage("Chưa chọn ghi chú nào ở bên nguồn.");
+            ShowMessage(Loc.T("Chưa chọn ghi chú nào ở bên nguồn."));
             return;
         }
         var (added, skipped) = NoteTransfer.Merge(dst.Id, notes, src.Name);
         Log.Info($"Chép {added} ghi chú (bỏ qua {skipped}) từ \"{src.Name}\" sang \"{dst.Name}\"");
         LoadPane(to);
-        ShowMessage($"Đã chép {added} ghi chú vào bản sao lưu của \"{dst.Name}\"" + (skipped > 0 ? $", bỏ qua {skipped} ghi chú đã có." : ".") +
-                    " Để đưa lên Google Keep: mở bản Offline của tài khoản đích → Copy → dán vào Keep.");
+        ShowMessage(Loc.F("Đã chép {0} ghi chú vào bản sao lưu của \"{1}\"", added, dst.Name) + (skipped > 0 ? Loc.F(", bỏ qua {0} ghi chú đã có.", skipped) : ".") +
+                    Loc.T(" Để đưa lên Google Keep: mở bản Offline của tài khoản đích → Copy → dán vào Keep."));
     }
 
     private void DeleteChecked(Pane pane)
@@ -323,17 +324,17 @@ internal sealed class TransferForm : Form
         var notes = Checked(pane);
         if (acc == null || notes.Count == 0)
         {
-            ShowMessage("Hãy tick ghi chú cần xóa khỏi bản sao lưu.");
+            ShowMessage(Loc.T("Hãy tick ghi chú cần xóa khỏi bản sao lưu."));
             return;
         }
         var ask = MessageBox.Show(this,
-            $"Xóa {notes.Count} ghi chú khỏi bản sao lưu offline của \"{acc.Name}\"?\n\nChỉ xóa bản lưu trên máy; ghi chú trên Google Keep không bị đụng tới (nếu còn trên Keep, lần đồng bộ sau sẽ lưu lại).",
-            "Xóa ghi chú offline", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            Loc.F("Xóa {0} ghi chú khỏi bản sao lưu offline của \"{1}\"?\n\nChỉ xóa bản lưu trên máy; ghi chú trên Google Keep không bị đụng tới (nếu còn trên Keep, lần đồng bộ sau sẽ lưu lại).", notes.Count, acc.Name),
+            Loc.T("Xóa ghi chú offline"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (ask != DialogResult.Yes) return;
         int n = NoteTransfer.Remove(acc.Id, notes.Select(x => x.Id));
         Log.Info($"Xóa {n} ghi chú offline của \"{acc.Name}\" (cửa sổ Xuất/Nhập)");
         foreach (var p in new[] { _left, _right }) if (p.Account?.Id == acc.Id) LoadPane(p);
-        ShowMessage($"Đã xóa {n} ghi chú khỏi bản sao lưu của \"{acc.Name}\".");
+        ShowMessage(Loc.F("Đã xóa {0} ghi chú khỏi bản sao lưu của \"{1}\".", n, acc.Name));
     }
 
     private async Task PushSelectedAsync()
@@ -343,24 +344,24 @@ internal sealed class TransferForm : Form
         var notes = Checked(_right);
         if (notes.Count == 0)
         {
-            ShowMessage("Hãy tick ghi chú ở bên ĐÍCH (cột phải) cần đẩy lên Google Keep của tài khoản đó.");
+            ShowMessage(Loc.T("Hãy tick ghi chú ở bên ĐÍCH (cột phải) cần đẩy lên Google Keep của tài khoản đó."));
             return;
         }
         var ask = MessageBox.Show(this,
-            $"Sẽ tự động tạo {notes.Count} ghi chú mới trên Google Keep của \"{dst.Name}\".\n\nĐể app điều khiển trang Keep, đừng thao tác chuột/bàn phím trong lúc chạy. Tiếp tục?",
-            "Đẩy lên Keep", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            Loc.F("Sẽ tự động tạo {0} ghi chú mới trên Google Keep của \"{1}\".\n\nĐể app điều khiển trang Keep, đừng thao tác chuột/bàn phím trong lúc chạy. Tiếp tục?", notes.Count, dst.Name),
+            Loc.T("Đẩy lên Keep"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (ask != DialogResult.Yes) return;
 
         _pushBtn.Enabled = false;
         try
         {
-            int n = await _push(dst.Id, notes, (d, t) => ShowMessage($"Đang đẩy lên Keep… {d}/{t}"));
-            ShowMessage($"Đã tạo {n} ghi chú trên Google Keep của \"{dst.Name}\". Danh sách sẽ tự cập nhật ở lần đồng bộ kế tiếp.");
+            int n = await _push(dst.Id, notes, (d, t) => ShowMessage(Loc.F("Đang đẩy lên Keep… {0}/{1}", d, t)));
+            ShowMessage(Loc.F("Đã tạo {0} ghi chú trên Google Keep của \"{1}\". Danh sách sẽ tự cập nhật ở lần đồng bộ kế tiếp.", n, dst.Name));
         }
         catch (Exception ex)
         {
             Log.Error("Đẩy lên Keep thất bại", ex);
-            ShowMessage("Không đẩy được: " + ex.Message);
+            ShowMessage(Loc.T("Không đẩy được: ") + ex.Message);
         }
         finally
         {
@@ -375,36 +376,36 @@ internal sealed class TransferForm : Form
         var notes = Checked(_left);
         if (notes.Count == 0)
         {
-            ShowMessage("Chưa chọn ghi chú nào ở bên nguồn để xuất.");
+            ShowMessage(Loc.T("Chưa chọn ghi chú nào ở bên nguồn để xuất."));
             return;
         }
 
-        string? pw = PromptForm.Ask(this, "Mật khẩu gói", "Đặt mật khẩu để mã hóa gói (nhớ kỹ, không khôi phục được):", "", password: true);
+        string? pw = PromptForm.Ask(this, Loc.T("Mật khẩu gói"), Loc.T("Đặt mật khẩu để mã hóa gói (nhớ kỹ, không khôi phục được):"), "", password: true);
         if (pw == null) return;
-        string? pw2 = PromptForm.Ask(this, "Nhập lại mật khẩu", "Nhập lại mật khẩu để xác nhận:", "", password: true);
+        string? pw2 = PromptForm.Ask(this, Loc.T("Nhập lại mật khẩu"), Loc.T("Nhập lại mật khẩu để xác nhận:"), "", password: true);
         if (pw2 == null) return;
         if (pw != pw2)
         {
-            ShowMessage("Hai lần nhập mật khẩu không khớp, chưa xuất file.");
+            ShowMessage(Loc.T("Hai lần nhập mật khẩu không khớp, chưa xuất file."));
             return;
         }
 
         using var dlg = new SaveFileDialog
         {
-            Filter = "Gói KeepOffline (*.keepoffline)|*.keepoffline",
+            Filter = Loc.T("Gói KeepOffline (*.keepoffline)|*.keepoffline"),
             FileName = $"{Sanitize(acc.Name)}_{DateTime.Now:yyyyMMdd}.keepoffline",
-            Title = "Xuất ghi chú đã chọn"
+            Title = Loc.T("Xuất ghi chú đã chọn")
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         try
         {
             NotePackage.Write(dlg.FileName, pw, acc.Name, notes);
             Log.Info($"Xuất {notes.Count} ghi chú của \"{acc.Name}\" ra gói .keepoffline");
-            ShowMessage($"Đã xuất {notes.Count} ghi chú ra {Path.GetFileName(dlg.FileName)} (mã hóa bằng mật khẩu).");
+            ShowMessage(Loc.F("Đã xuất {0} ghi chú ra {1} (mã hóa bằng mật khẩu).", notes.Count, Path.GetFileName(dlg.FileName)));
         }
         catch (Exception ex)
         {
-            ShowMessage("Không xuất được: " + ex.Message);
+            ShowMessage(Loc.T("Không xuất được: ") + ex.Message);
         }
     }
 
@@ -413,9 +414,9 @@ internal sealed class TransferForm : Form
         var dst = _right.Account;
         if (dst == null) return;
 
-        using var dlg = new OpenFileDialog { Filter = "Gói KeepOffline (*.keepoffline)|*.keepoffline", Title = "Chọn gói cần nhập" };
+        using var dlg = new OpenFileDialog { Filter = Loc.T("Gói KeepOffline (*.keepoffline)|*.keepoffline"), Title = Loc.T("Chọn gói cần nhập") };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        string? pw = PromptForm.Ask(this, "Mật khẩu gói", "Nhập mật khẩu của gói:", "", password: true);
+        string? pw = PromptForm.Ask(this, Loc.T("Mật khẩu gói"), Loc.T("Nhập mật khẩu của gói:"), "", password: true);
         if (pw == null) return;
 
         try
@@ -426,7 +427,7 @@ internal sealed class TransferForm : Form
             Log.Info($"Nhập gói: {added} ghi chú (bỏ qua {skipped}) vào \"{dst.Name}\"");
             LoadPane(_right);
             if (_left.Account?.Id == dst.Id) LoadPane(_left);
-            ShowMessage($"Đã nhập {added} ghi chú từ gói (nguồn: {from}) vào \"{dst.Name}\"" + (skipped > 0 ? $", bỏ qua {skipped} ghi chú đã có." : "."));
+            ShowMessage(Loc.F("Đã nhập {0} ghi chú từ gói (nguồn: {1}) vào \"{2}\"", added, from, dst.Name) + (skipped > 0 ? Loc.F(", bỏ qua {0} ghi chú đã có.", skipped) : "."));
         }
         catch (InvalidDataException ex)
         {
@@ -434,7 +435,7 @@ internal sealed class TransferForm : Form
         }
         catch (Exception ex)
         {
-            ShowMessage("Không nhập được: " + ex.Message);
+            ShowMessage(Loc.T("Không nhập được: ") + ex.Message);
         }
     }
 

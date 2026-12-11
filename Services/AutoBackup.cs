@@ -38,13 +38,13 @@ internal static class AutoBackup
         string dir = string.IsNullOrWhiteSpace(s.BackupDir) ? DefaultDir : s.BackupDir;
         if (!TryPrepare(dir))
         {
-            warning = $"Không ghi được vào \"{dir}\", đã dùng thư mục mặc định.";
+            warning = Loc.F("Không ghi được vào \"{0}\", đã dùng thư mục mặc định.", dir);
             dir = DefaultDir;
             Directory.CreateDirectory(dir);
         }
 
         string? pw = GetPassword(s);
-        if (pw == null) warning = (warning == null ? "" : warning + " ") + "Chưa đặt mật khẩu sao lưu: lưu bản mã hóa DPAPI (chỉ mở được trên Windows/tài khoản này).";
+        if (pw == null) warning = (warning == null ? "" : warning + " ") + Loc.T("Chưa đặt mật khẩu sao lưu: lưu bản mã hóa DPAPI (chỉ mở được trên Windows/tài khoản này).");
 
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         int files = 0;

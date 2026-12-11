@@ -26,6 +26,8 @@ internal sealed class AppSettings
 
     /// <summary>auto | light | dark</summary>
     public string OfflineTheme { get; set; } = "auto";
+    /// <summary>"auto" (theo Windows) | "vi" | "en"</summary>
+    public string Language { get; set; } = "auto";
 
     /// <summary>Băm mật khẩu khóa app (rỗng = không khóa).</summary>
     public string LockSalt { get; set; } = string.Empty;

@@ -51,7 +51,7 @@ internal static class OfflinePageBuilder
             checklistHtml.Append("</ul>");
         }
 
-        string importedHtml = string.IsNullOrEmpty(note.ImportedFrom) ? string.Empty : $"<span class=\"label imported\" title=\"Chép từ tài khoản khác\">↘ {WebUtility.HtmlEncode(note.ImportedFrom)}</span>";
+        string importedHtml = string.IsNullOrEmpty(note.ImportedFrom) ? string.Empty : Loc.F("<span class=\"label imported\" title=\"Chép từ tài khoản khác\">↘ {0}</span>", WebUtility.HtmlEncode(note.ImportedFrom));
         string labelsHtml = importedHtml + string.Concat(note.Labels.Select(l => $"<span class=\"label\">{WebUtility.HtmlEncode(l)}</span>"));
         string search = WebUtility.HtmlEncode((note.Title + " " + note.Content + " " + string.Join(" ", note.Labels) + " " + string.Join(" ", note.Checklist.Select(i => i.Text))).ToLowerInvariant());
 
@@ -59,23 +59,42 @@ internal static class OfflinePageBuilder
         string labelKey = WebUtility.HtmlEncode(string.Join("|", note.Labels));
         if (note.DeletedOnKeep) cls += " deleted";
         string deletedBadge = note.DeletedOnKeep
-            ? $"<div class=\"gone\">Đã xóa hoặc đã sửa trên Keep{(string.IsNullOrEmpty(note.DeletedAt) ? "" : " · " + WebUtility.HtmlEncode(note.DeletedAt))}</div>"
+            ? "<div class=\"gone\">" + Loc.T("Đã xóa hoặc đã sửa trên Keep") + (string.IsNullOrEmpty(note.DeletedAt) ? "" : " · " + WebUtility.HtmlEncode(note.DeletedAt)) + "</div>"
             : string.Empty;
         string restoreBtn = note.DeletedOnKeep
-            ? "<button class=\"copy-btn\" type=\"button\" onclick=\"restoreNote(this)\" title=\"Giữ lại như ghi chú thường ở bản Offline\">Khôi phục</button><button class=\"copy-btn\" type=\"button\" onclick=\"pushBack(this)\" title=\"Tạo lại ghi chú này trên Google Keep\">Lên Keep</button>"
+            ? Loc.T("<button class=\"copy-btn\" type=\"button\" onclick=\"restoreNote(this)\" title=\"Giữ lại như ghi chú thường ở bản Offline\">Khôi phục</button><button class=\"copy-btn\" type=\"button\" onclick=\"pushBack(this)\" title=\"Tạo lại ghi chú này trên Google Keep\">Lên Keep</button>")
             : string.Empty;
 
+        string moreLbl = Loc.T("Xem thêm"), lessLbl = Loc.T("Thu gọn"), copyTitle = Loc.T("Copy nội dung"), delTitle = Loc.T("Xóa khỏi bản offline"), delLbl = Loc.T("Xóa");
         return $"""
             <article class="{cls}"{style} data-search="{search}" data-id="{WebUtility.HtmlEncode(note.Id)}" data-labels="{labelKey}" data-pinned="{(note.IsPinned ? 1 : 0)}" data-color="{colorKey}" data-deleted="{(note.DeletedOnKeep ? 1 : 0)}">
               {deletedBadge}{titleHtml}{body}{checklistHtml}
-              <button class="more" type="button" onclick="this.closest('.card').classList.toggle('open'); this.innerText = this.closest('.card').classList.contains('open') ? 'Thu gọn' : 'Xem thêm'">Xem thêm</button>
+              <button class="more" type="button" onclick="this.closest('.card').classList.toggle('open'); this.innerText = this.closest('.card').classList.contains('open') ? '{lessLbl}' : '{moreLbl}'">{moreLbl}</button>
               <footer>
                 <div class="labels">{labelsHtml}</div>
-                {restoreBtn}<button class="copy-btn" type="button" onclick="copyNote(this)" title="Copy nội dung">Copy</button>
-                <button class="copy-btn del-btn" type="button" onclick="delNote(this)" title="Xóa khỏi bản offline">Xóa</button>
+                {restoreBtn}<button class="copy-btn" type="button" onclick="copyNote(this)" title="{copyTitle}">Copy</button>
+                <button class="copy-btn del-btn" type="button" onclick="delNote(this)" title="{delTitle}">{delLbl}</button>
               </footer>
             </article>
             """;
+    }
+
+    private static string? _favicon;
+    private static string FaviconB64
+    {
+        get
+        {
+            if (_favicon != null) return _favicon;
+            try
+            {
+                using var st = typeof(OfflinePageBuilder).Assembly.GetManifestResourceStream("KeepOffline.favicon.png");
+                using var ms = new System.IO.MemoryStream();
+                st?.CopyTo(ms);
+                _favicon = System.Convert.ToBase64String(ms.ToArray());
+            }
+            catch { _favicon = string.Empty; }   // dự phòng: không favicon cũng không sao
+            return _favicon;
+        }
     }
 
     public static string BuildHtml(NotesSnapshot snapshot, string theme = "auto")
@@ -88,13 +107,13 @@ internal static class OfflinePageBuilder
         var sections = new StringBuilder();
         if (pinned.Count > 0)
         {
-            sections.Append("<h2 class=\"section\">Đã ghim</h2><div class=\"grid\">");
+            sections.Append(Loc.T("<h2 class=\"section\">Đã ghim</h2><div class=\"grid\">"));
             pinned.ForEach(n => sections.Append(RenderCard(n)));
             sections.Append("</div>");
         }
         if (others.Count > 0)
         {
-            if (pinned.Count > 0) sections.Append("<h2 class=\"section\">Khác</h2>");
+            if (pinned.Count > 0) sections.Append(Loc.T("<h2 class=\"section\">Khác</h2>"));
             sections.Append("<div class=\"grid\">");
             others.ForEach(n => sections.Append(RenderCard(n)));
             sections.Append("</div>");
@@ -102,28 +121,28 @@ internal static class OfflinePageBuilder
 
         if (deleted.Count > 0)
         {
-            sections.Append("<h2 class=\"section\">Đã xóa / bản cũ trên Keep</h2><div class=\"grid\">");
+            sections.Append(Loc.T("<h2 class=\"section\">Đã xóa / bản cũ trên Keep</h2><div class=\"grid\">"));
             deleted.ForEach(n => sections.Append(RenderCard(n)));
             sections.Append("</div>");
         }
 
         // Thanh lọc: ghim, nhãn, màu, đã xóa
         var chips = new StringBuilder();
-        chips.Append("<button class=\"chip on\" data-t=\"all\" onclick=\"setChip(this)\">Tất cả</button>");
+        chips.Append(Loc.T("<button class=\"chip on\" data-t=\"all\" onclick=\"setChip(this)\">Tất cả</button>"));
         if (pinned.Count > 0) chips.Append("<button class=\"chip\" data-t=\"pinned\" onclick=\"setChip(this)\">📌 Ghim</button>");
         foreach (string l in active.SelectMany(n => n.Labels).Distinct().OrderBy(x => x))
             chips.Append($"<button class=\"chip\" data-t=\"label\" data-v=\"{WebUtility.HtmlEncode(l)}\" onclick=\"setChip(this)\">🏷 {WebUtility.HtmlEncode(l)}</button>");
         foreach (var grp in active.Select(n => TryParseCustomColor((n.Color ?? "").Trim(), out int cr, out int cg, out int cb) ? $"{cr},{cg},{cb}" : "").Where(x => x != "").GroupBy(x => x))
-            chips.Append($"<button class=\"chip swatch\" data-t=\"color\" data-v=\"{grp.Key}\" title=\"{grp.Count()} ghi chú\" style=\"--c:rgb({grp.Key})\" onclick=\"setChip(this)\"></button>");
-        if (deleted.Count > 0) chips.Append($"<button class=\"chip\" data-t=\"deleted\" onclick=\"setChip(this)\">🗑 Đã xóa ({deleted.Count})</button>");
+            chips.Append(Loc.F("<button class=\"chip swatch\" data-t=\"color\" data-v=\"{0}\" title=\"{1} ghi chú\" style=\"--c:rgb({2})\" onclick=\"setChip(this)\"></button>", grp.Key, grp.Count(), grp.Key));
+        if (deleted.Count > 0) chips.Append(Loc.F("<button class=\"chip\" data-t=\"deleted\" onclick=\"setChip(this)\">🗑 Đã xóa ({0})</button>", deleted.Count));
         string chipBar = chips.ToString();
 
         string emptyState = snapshot.Notes.Count == 0
-            ? "<div class=\"empty\"><div class=\"empty-icon\">&#128221;</div><h2>Chưa có bản sao lưu</h2><p>Hãy kết nối mạng và mở Google Keep để đồng bộ lần đầu.</p></div>"
-            : "<div class=\"empty\" id=\"noresult\" hidden><div class=\"empty-icon\">&#128269;</div><h2>Không tìm thấy ghi chú</h2><p>Thử từ khóa khác.</p></div>";
+            ? Loc.T("<div class=\"empty\"><div class=\"empty-icon\">&#128221;</div><h2>Chưa có bản sao lưu</h2><p>Hãy kết nối mạng và mở Google Keep để đồng bộ lần đầu.</p></div>")
+            : Loc.T("<div class=\"empty\" id=\"noresult\" hidden><div class=\"empty-icon\">&#128269;</div><h2>Không tìm thấy ghi chú</h2><p>Thử từ khóa khác.</p></div>");
 
         string syncedAt = string.IsNullOrWhiteSpace(snapshot.LastSyncedUtc)
-            ? "Chưa đồng bộ"
+            ? Loc.T("Chưa đồng bộ")
             : WebUtility.HtmlEncode(snapshot.LastSyncedUtc);
         string cards = sections.ToString();
         int total = active.Count;
@@ -131,11 +150,12 @@ internal static class OfflinePageBuilder
 
         return $$"""
             <!DOCTYPE html>
-            <html lang="vi" data-theme="{{theme}}">
+            <html lang="{{Loc.Lang}}" data-theme="{{theme}}">
             <head>
               <meta charset="utf-8" />
               <meta name="viewport" content="width=device-width, initial-scale=1" />
-              <title>Keep Offline (Chỉ đọc)</title>
+              <title>Keep Offline ({{Loc.T("Chỉ đọc")}})</title>
+              <link rel="icon" href="data:image/png;base64,{{FaviconB64}}">
               <style>
                 :root { --bg:#f6f7f9; --surface:#fff; --ink:#202124; --muted:#5f6368; --line:#e3e5e8; --accent:#fbbc04; --accent-ink:#b06000; --accent-soft:#fef7e0; --shadow:0 1px 2px rgba(60,64,67,.12), 0 1px 3px 1px rgba(60,64,67,.08); }
                 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#17181b; --surface:#232529; --ink:#e8eaed; --muted:#9aa0a6; --line:#34373c; --accent-soft:#3a2f10; --accent-ink:#fdd663; --shadow:0 1px 2px rgba(0,0,0,.5); } }
@@ -196,9 +216,9 @@ internal static class OfflinePageBuilder
               <header>
                 <div class="search">
                   <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                  <input type="search" id="q" placeholder="Tìm trong {{total}} ghi chú..." autocomplete="off" oninput="filterNotes(this.value)" />
+                  <input type="search" id="q" placeholder="{{Loc.F("Tìm trong {0} ghi chú...", total)}}" autocomplete="off" oninput="filterNotes(this.value)" />
                 </div>
-                <div class="meta">Đồng bộ gần nhất<br><b>{{syncedAt}}</b></div>
+                <div class="meta">{{Loc.T("Đồng bộ gần nhất")}}<br><b>{{syncedAt}}</b></div>
               </header>
               <div class="chips">{{chipBar}}</div>
               <main>
@@ -258,7 +278,7 @@ internal static class OfflinePageBuilder
                   const list = Array.from(card.querySelectorAll('.checklist li')).map(li => (li.classList.contains('done') ? '[x] ' : '[ ] ') + li.innerText.trim()).join('\n');
                   const text = [title, body, list].filter(Boolean).join('\n\n');
                   navigator.clipboard?.writeText(text);
-                  btn.innerText = 'Đã copy ✓';
+                  btn.innerText = '{{Loc.T("Đã copy")}} ✓';
                   setTimeout(() => btn.innerText = 'Copy', 1200);
                 }
                 filterNotes('');

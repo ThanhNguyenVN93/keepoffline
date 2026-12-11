@@ -55,7 +55,7 @@ internal static class NoteTransfer
         {
             note.DeletedOnKeep = false;
             note.DeletedAt = string.Empty;
-            note.ImportedFrom = "khôi phục";
+            note.ImportedFrom = Loc.T("khôi phục");
             n++;
         }
         if (n > 0) NoteCryptoStorage.SaveEncrypted(snapshot, path);

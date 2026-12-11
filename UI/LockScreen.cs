@@ -12,9 +12,9 @@ internal sealed class LockScreen : Panel
     private readonly AppSettings _settings;
     private readonly TextBox _input = new() { Width = 280, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 12f), UseSystemPasswordChar = true };
     private readonly Label _error = new() { AutoSize = true, ForeColor = Color.IndianRed };
-    private readonly FlatButton _unlock = new("Mở khóa", primary: true) { AutoSize = false, Size = new Size(280, 40) };
-    private readonly Label _title = new() { Text = "Keep Offline đã khóa", AutoSize = true, Font = new Font("Segoe UI Semibold", 15f) };
-    private readonly Label _sub = new() { Text = "Nhập mật khẩu để tiếp tục", AutoSize = true };
+    private readonly FlatButton _unlock = new(Loc.T("Mở khóa"), primary: true) { AutoSize = false, Size = new Size(280, 40) };
+    private readonly Label _title = new() { Text = Loc.T("Keep Offline đã khóa"), AutoSize = true, Font = new Font("Segoe UI Semibold", 15f) };
+    private readonly Label _sub = new() { Text = Loc.T("Nhập mật khẩu để tiếp tục"), AutoSize = true };
     private readonly LogoBadge _logo = new();
     private bool _busy;
 
@@ -92,7 +92,7 @@ internal sealed class LockScreen : Panel
             else
             {
                 Log.Warn("Nhập sai mật khẩu khóa");
-                _error.Text = "Sai mật khẩu";
+                _error.Text = Loc.T("Sai mật khẩu");
                 Relayout();
                 _input.SelectAll();
                 await Task.Delay(1000);
