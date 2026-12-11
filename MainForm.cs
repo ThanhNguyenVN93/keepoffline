@@ -110,7 +110,7 @@ public sealed class MainForm : Form
         FormClosed += (_, _) => Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
         ApplyTheme();
 
-        _btnSnapshot.Click += async (_, _) => { if (_current != null) await _current.SnapshotAsync(); };
+        _btnSnapshot.Click += async (_, _) => { if (_current != null) await _current.SnapshotAsync(manual: true); };
         _btnToggle.Click += (_, _) => _current?.Toggle();
         _btnReload.Click += (_, _) => _current?.LoadOnline();
         _list.Resize += (_, _) => LayoutItems();

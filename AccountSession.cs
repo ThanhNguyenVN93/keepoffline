@@ -180,7 +180,8 @@ internal sealed class AccountSession : IDisposable
         }
     }
 
-    public async Task SnapshotAsync()
+    /// <param name="manual">true khi người dùng tự bấm: nếu số ghi chú sụt mạnh sẽ hỏi lại thay vì bỏ qua.</param>
+    public async Task SnapshotAsync(bool manual = false)
     {
         if (!IsReady || IsOffline || _snapshotRunning) return;
         string url = View.CoreWebView2.Source ?? string.Empty;
@@ -211,6 +212,19 @@ internal sealed class AccountSession : IDisposable
             {
                 // Giữ lại các ghi chú đã chép/nhập từ tài khoản khác (trừ khi đã có bản trùng trên Keep)
                 string notesPath = AppPaths.NotesPath(Account.Id);
+                int oldCount = NoteCryptoStorage.LoadDecrypted(notesPath).Notes.Count(n => string.IsNullOrEmpty(n.ImportedFrom));
+                if (oldCount >= 5 && notes.Count < oldCount * 0.7)
+                {
+                    string msg = $"Keep online chỉ đọc được {notes.Count} ghi chú, trong khi bản Offline đang có {oldCount}.";
+                    Log.Warn($"[{Account.Name}] Snapshot sụt bất thường: {notes.Count}/{oldCount}");
+                    bool accept = manual && MessageBox.Show(msg + "\n\nCó thể trang chưa tải hết, hoặc bạn đã xóa nhiều ghi chú.\nVẫn ghi đè bản Offline? (bản cũ vẫn được lưu trong Lịch sử)",
+                        "Keep Offline", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+                    if (!accept)
+                    {
+                        SetStatus("Online · Bỏ qua lưu (số ghi chú sụt bất thường)", StatusKind.Online, "Online · giữ bản cũ");
+                        return;
+                    }
+                }
                 var onlineIds = new HashSet<string>(notes.Select(n => n.Id));
                 notes.AddRange(NoteCryptoStorage.LoadDecrypted(notesPath).Notes
                     .Where(n => !string.IsNullOrEmpty(n.ImportedFrom) && !onlineIds.Contains(n.Id)));

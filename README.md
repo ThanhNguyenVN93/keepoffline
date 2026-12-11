@@ -43,9 +43,10 @@ Giao diện 2 panel: **sidebar trái** (danh sách tài khoản, `Thêm tài kho
 - **Khóa app bằng mật khẩu** (`Services/AppLock.cs`, `UI/LockScreen.cs`): PBKDF2 + salt, tự khóa sau N phút không thao tác, nút "Khóa ngay" / `Ctrl+L`. Mật khẩu không khôi phục được (cách cuối: xóa `settings.json`, các ghi chú đã lưu vẫn còn).
 - **Đồng bộ nhanh A→B** (trong cửa sổ Xuất/Nhập): chỉ lấy ghi chú nguồn còn thiếu ở đích, lọc theo nhãn, gộp vào bản lưu rồi tự đẩy lên Keep.
 - **Đẩy lên Keep đầy đủ** (`Services/KeepPusher.cs`): tiêu đề, nội dung, checklist thật (có tick), ghim, màu nền (chọn màu gần nhất), nhãn.
+- **Chốt chặn snapshot**: nếu số ghi chú online sụt quá 30% so với bản Offline thì tự động không ghi đè (bấm tay "Lưu snapshot" sẽ hỏi xác nhận).
 - **Tìm trong mọi tài khoản** (`UI/SearchForm.cs`, `Ctrl+F`): tìm không dấu trên tất cả bản lưu offline.
 - **Khay hệ thống**: bấm X sẽ thu xuống khay (và khóa nếu đang bật khóa); thoát hẳn bằng menu khay; tắt trong Cài đặt.
-- **Lịch sử bản sao lưu** (`UI/HistoryForm.cs`): mỗi lần lưu có thay đổi sẽ lưu bản cũ vào `accounts\<id>\history\` (giữ 30 bản), có thể khôi phục các ghi chú đang thiếu.
+- **Lịch sử bản sao lưu** (`UI/HistoryForm.cs`): mỗi lần lưu có thay đổi (cách nhau ≥5 phút, trừ khi số ghi chú giảm) sẽ lưu bản cũ vào `accounts\<id>\history\` (giữ 30 bản), có thể khôi phục các ghi chú đang thiếu.
 
 ### Cài đặt
 Tự lưu snapshot sau khi Keep tải xong · chu kỳ tự đồng bộ (phút) · giao diện bản Offline (tự động/sáng/tối) · mở ở chế độ Offline khi khởi động · mở thư mục dữ liệu.

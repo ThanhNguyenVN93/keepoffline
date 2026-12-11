@@ -69,6 +69,12 @@ internal static class NoteCryptoStorage
 
             string dir = HistoryDir(path);
             Directory.CreateDirectory(dir);
+            // Giãn tần suất: bản mới nhất cách chưa tới 5 phút thì bỏ qua, trừ khi lần lưu này làm giảm số ghi chú (cần giữ bản cũ)
+            if (next.Notes.Count >= old.Notes.Count)
+            {
+                var latest = new DirectoryInfo(dir).GetFiles("*.enc.json").OrderByDescending(x => x.Name).FirstOrDefault();
+                if (latest != null && DateTime.Now - latest.CreationTime < TimeSpan.FromMinutes(5)) return;
+            }
             string target = Path.Combine(dir, DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".enc.json");
             int seq = 1;
             while (File.Exists(target)) target = Path.Combine(dir, DateTime.Now.ToString("yyyyMMdd-HHmmss") + $"-{seq++:00}.enc.json");
