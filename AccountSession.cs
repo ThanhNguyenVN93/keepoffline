@@ -235,104 +235,22 @@ internal sealed class AccountSession : IDisposable
         }
     }
 
-    /// <summary>
-    /// Đẩy ghi chú lên Google Keep của tài khoản này bằng cách mô phỏng thao tác gõ vào ô "Take a note".
-    /// Cần đang ở trang Keep online. Trả về số ghi chú đã tạo.
-    /// </summary>
+    /// <summary>Đẩy ghi chú lên Google Keep của tài khoản này (điều khiển giao diện web). Trả về số ghi chú đã tạo.</summary>
     public async Task<int> PushNotesAsync(IReadOnlyList<NoteItem> notes, Action<int, int>? progress = null)
     {
         if (!IsReady) return 0;
-        var cdp = View.CoreWebView2;
-
-        // Chờ Keep tải xong ô soạn ghi chú
-        bool ready = false;
-        for (int i = 0; i < 80 && !ready; i++)
-        {
-            string src = cdp.Source ?? string.Empty;
-            if (src.StartsWith("https://keep.google.com", StringComparison.OrdinalIgnoreCase))
-            {
-                ready = await EvalBoolAsync("!!document.querySelector('.IZ65Hb-vIzZGf-L9AdLc-haAclf')");
-            }
-            if (!ready) await Task.Delay(500);
-        }
-        if (!ready) Log.Error($"[{Account.Name}] Đẩy Keep: trang chưa sẵn sàng");
-        if (!ready) throw new InvalidOperationException("Chưa mở được trang Google Keep (kiểm tra đăng nhập/mạng).");
-
         Log.Info($"[{Account.Name}] Bắt đầu đẩy {notes.Count} ghi chú lên Keep");
-        int done = 0;
-        foreach (var note in notes)
+        try
         {
-            progress?.Invoke(done, notes.Count);
-            await EvalAsync("document.querySelector('.IZ65Hb-vIzZGf-L9AdLc-haAclf').click()");
-            await Task.Delay(700);
-
-            if (!string.IsNullOrEmpty(note.Title))
-            {
-                if (!await ClickAsync("[...document.querySelectorAll('[role=textbox][aria-label=Title]')].find(e=>e.getBoundingClientRect().width>0)"))
-                    throw new InvalidOperationException("Không tìm thấy ô tiêu đề của Keep (giao diện có thể đã đổi).");
-                await InsertTextAsync(note.Title);
-            }
-
-            var lines = new List<string>();
-            lines.AddRange((note.Content ?? string.Empty).Replace("\r", string.Empty).Split('\n'));
-            foreach (var c in note.Checklist) lines.Add((c.Checked ? "☑ " : "☐ ") + c.Text);
-            while (lines.Count > 0 && lines[lines.Count - 1].Length == 0) lines.RemoveAt(lines.Count - 1);
-
-            if (lines.Count > 0)
-            {
-                if (!await ClickAsync("[...document.querySelectorAll('.IZ65Hb-vIzZGf-L9AdLc-haAclf')].find(e=>e.getBoundingClientRect().width>0)"))
-                    throw new InvalidOperationException("Không tìm thấy ô nội dung của Keep (giao diện có thể đã đổi).");
-                for (int i = 0; i < lines.Count; i++)
-                {
-                    if (i > 0) await PressEnterAsync();
-                    if (lines[i].Length > 0) await InsertTextAsync(lines[i]);
-                }
-            }
-
-            await Task.Delay(300);
-            await EvalAsync("(()=>{const b=[...document.querySelectorAll('[role=button]')].find(e=>e.innerText&&e.innerText.trim()==='Close'&&e.getBoundingClientRect().width>0); if(b) b.click();})()");
-            await Task.Delay(1400);
-            done++;
+            int n = await new KeepPusher(View.CoreWebView2).PushAsync(notes, progress);
+            Log.Info($"[{Account.Name}] Đẩy xong {n}/{notes.Count} ghi chú");
+            return n;
         }
-        progress?.Invoke(done, notes.Count);
-        Log.Info($"[{Account.Name}] Đẩy xong {done}/{notes.Count} ghi chú");
-        return done;
-    }
-
-    private async Task<string> EvalAsync(string js) => await View.CoreWebView2.ExecuteScriptAsync(js);
-
-    private async Task<bool> EvalBoolAsync(string js) => await EvalAsync(js) == "true";
-
-    private async Task<bool> ClickAsync(string elementExpr)
-    {
-        string raw = await EvalAsync("(()=>{const e=" + elementExpr + "; if(!e) return null; const r=e.getBoundingClientRect(); return JSON.stringify([r.x+r.width/2, r.y+Math.min(r.height/2,20)]);})()");
-        if (raw == "null" || string.IsNullOrEmpty(raw)) return false;
-        string json = _serializer.Deserialize<string>(raw);
-        var xy = _serializer.Deserialize<double[]>(json);
-        foreach (string type in new[] { "mousePressed", "mouseReleased" })
+        catch (Exception ex)
         {
-            string args = _serializer.Serialize(new Dictionary<string, object> { ["type"] = type, ["x"] = xy[0], ["y"] = xy[1], ["button"] = "left", ["clickCount"] = 1 });
-            await View.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", args);
+            Log.Error($"[{Account.Name}] Đẩy Keep lỗi", ex);
+            throw;
         }
-        await Task.Delay(250);
-        return true;
-    }
-
-    private async Task InsertTextAsync(string text)
-    {
-        string args = _serializer.Serialize(new Dictionary<string, object> { ["text"] = text });
-        await View.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.insertText", args);
-        await Task.Delay(80);
-    }
-
-    private async Task PressEnterAsync()
-    {
-        foreach (string type in new[] { "keyDown", "keyUp" })
-        {
-            string args = _serializer.Serialize(new Dictionary<string, object> { ["type"] = type, ["key"] = "Enter", ["code"] = "Enter", ["windowsVirtualKeyCode"] = 13 });
-            await View.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", args);
-        }
-        await Task.Delay(80);
     }
 
     public void Dispose()

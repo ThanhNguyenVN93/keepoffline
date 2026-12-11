@@ -22,7 +22,7 @@ public sealed class MainForm : Form
     private readonly Panel _sideTop = new() { Dock = DockStyle.Top, Height = 64 };
     private readonly Label _sideBrand = new() { Text = "Keep Offline", Left = 54, Top = 19, AutoSize = true, Font = new Font("Segoe UI Semibold", 12.5f) };
     private readonly Label _caption = new() { Text = "TÀI KHOẢN", Dock = DockStyle.Top, Height = 26, Padding = new Padding(20, 6, 0, 0), Font = new Font("Segoe UI Semibold", 8f) };
-    private readonly Panel _sideBottom = new() { Dock = DockStyle.Bottom, Height = 150, Padding = new Padding(12, 8, 12, 12) };
+    private readonly Panel _sideBottom = new() { Dock = DockStyle.Bottom, Height = 196, Padding = new Padding(12, 8, 12, 12) };
     private readonly Panel _sideSpacer = new() { Dock = DockStyle.Top, Height = 8 };
     private readonly Panel _headerDivider = new() { Dock = DockStyle.Bottom, Height = 1 };
     private readonly Panel _content = new() { Dock = DockStyle.Fill };
@@ -95,7 +95,11 @@ public sealed class MainForm : Form
         };
         _idleTimer.Start();
         KeyPreview = true;
-        KeyDown += (_, e) => { if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; LockNow(); } };
+        KeyDown += async (_, e) =>
+        {
+            if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; LockNow(); }
+            else if (e.Control && e.KeyCode == Keys.F && !_lockScreen.Visible) { e.SuppressKeyPress = true; await OpenSearchAsync(); }
+        };
         Theme.Changed += ApplyTheme;
         FormClosed += (_, _) => Theme.Changed -= ApplyTheme;
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
@@ -140,9 +144,11 @@ public sealed class MainForm : Form
 
         var btnAdd = new FlatButton("＋  Thêm tài khoản", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         var btnSettings = new FlatButton("⚙  Cài đặt", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        var btnSearch = new FlatButton("🔍  Tìm trong mọi tài khoản (Ctrl+F)", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         var btnTransfer = new FlatButton("⇄  Xuất / Nhập ghi chú", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         btnAdd.Click += async (_, _) => await AddAccountAsync();
         btnTransfer.Click += async (_, _) => await OpenTransferAsync();
+        btnSearch.Click += async (_, _) => await OpenSearchAsync();
         btnSettings.Click += (_, _) => OpenSettings();
         _btnLock = new FlatButton("🔒  Khóa ngay (Ctrl+L)", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         _btnLock.Click += (_, _) => LockNow();
@@ -151,6 +157,8 @@ public sealed class MainForm : Form
         _sideBottom.Controls.Add(btnSettings);
         _sideBottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
         _sideBottom.Controls.Add(btnTransfer);
+        _sideBottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
+        _sideBottom.Controls.Add(btnSearch);
         _sideBottom.Controls.Add(_sideSpacer);
         _sideBottom.Controls.Add(btnAdd);
 
@@ -194,7 +202,7 @@ public sealed class MainForm : Form
     {
         bool on = AppLock.IsEnabled(_settings);
         _btnLock.Visible = on;
-        _sideBottom.Height = on ? 196 : 150;
+        _sideBottom.Height = on ? 242 : 196;
     }
 
     private void OnSystemPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
@@ -387,6 +395,20 @@ public sealed class MainForm : Form
         int n = await target.PushNotesAsync(notes, progress);
         await target.SnapshotAsync();
         return n;
+    }
+
+    private async Task OpenSearchAsync()
+    {
+        using var dlg = new SearchForm(_settings.Accounts);
+        if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(dlg.OpenAccountId))
+        {
+            var target = _sessions.FirstOrDefault(x => x.Account.Id == dlg.OpenAccountId);
+            if (target != null)
+            {
+                await SelectAsync(target);
+                if (!target.IsOffline) target.ShowOffline();
+            }
+        }
     }
 
     private async Task OpenTransferAsync()
