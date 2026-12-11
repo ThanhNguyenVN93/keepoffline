@@ -280,7 +280,7 @@ internal sealed class AccountSession : IDisposable
 
             if (lines.Count > 0)
             {
-                if (!await ClickAsync("[...document.querySelectorAll('.IZ65Hb-vIzZGf-L9AdLc-haAclf')].find(e=>e.getAttribute('contenteditable')==='true'&&e.getBoundingClientRect().width>0)"))
+                if (!await ClickAsync("[...document.querySelectorAll('.IZ65Hb-vIzZGf-L9AdLc-haAclf')].find(e=>e.getBoundingClientRect().width>0)"))
                     throw new InvalidOperationException("Không tìm thấy ô nội dung của Keep (giao diện có thể đã đổi).");
                 for (int i = 0; i < lines.Count; i++)
                 {
