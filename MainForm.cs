@@ -230,6 +230,8 @@ public sealed partial class MainForm : Form
                 upItem.Font = new Font(upItem.Font, FontStyle.Bold);
             }
             else menu.Items.Add(Loc.T("Kiểm tra bản mới"), null, async (_, _) => { ShowFromTray(); await CheckUpdateManualAsync(); });
+            menu.Items.Add(Loc.T("Báo lỗi / góp ý"), null, (_, _) => UI.AboutDialog.Open(UI.AboutDialog.ReportUrl()));
+            menu.Items.Add(Loc.T("Giới thiệu"), null, (_, _) => { ShowFromTray(); using var about = new UI.AboutDialog(); about.ShowDialog(this); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Loc.T("Thoát hẳn"), null, (_, _) => { _reallyExit = true; Close(); });
         };

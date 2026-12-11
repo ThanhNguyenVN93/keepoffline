@@ -223,6 +223,13 @@ internal static class SelfTest
             Check("chép sang tài khoản khác kèm ảnh", added == 1 && NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath("imgacc2")).Notes[0].Images.Count == 1);
         });
 
+        Case("giới thiệu / báo lỗi", () =>
+        {
+            string u = UI.AboutDialog.ReportUrl();
+            Check("link báo lỗi trỏ về issues của repo", u.StartsWith("https://github.com/" + UpdateChecker.Repo + "/issues/new?"));
+            Check("link báo lỗi có phiên bản, không có dữ liệu riêng", u.Contains(Uri.EscapeDataString(UpdateChecker.Current.ToString(3))) && u.Length < 1500);
+            using (var d = new UI.AboutDialog()) Check("dựng được hộp thoại Giới thiệu", d.Controls.Count > 0);
+        });
         Case("tự cập nhật", () =>
         {
             Check("chỉ tin file của repo này", Updater.IsTrustedAsset("https://github.com/" + UpdateChecker.Repo + "/releases/download/v1/x.zip")

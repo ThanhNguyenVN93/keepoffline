@@ -139,6 +139,13 @@ internal sealed class SettingsForm : Form
         updBtn.Click += async (_, _) => await CheckUpdateNowAsync(updBtn);
         upd.Controls.Add(updBtn);
         upd.Controls.Add(_updateState);
+        var aboutRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0, 6, 0, 0) };
+        var aboutBtn = new FlatButton(Loc.T("Giới thiệu")) { Margin = new Padding(0, 0, 8, 0) };
+        aboutBtn.Click += (_, _) => { using var a = new AboutDialog(); a.ShowDialog(this); };
+        var reportBtn = new FlatButton(Loc.T("Báo lỗi / góp ý")) { Margin = new Padding(0) };
+        reportBtn.Click += (_, _) => AboutDialog.Open(AboutDialog.ReportUrl());
+        aboutRow.Controls.Add(aboutBtn); aboutRow.Controls.Add(reportBtn);
+        upd.Controls.Add(aboutRow);
         _updateState.Text = Loc.F("Phiên bản đang dùng: {0}", UpdateChecker.Current.ToString(3));
         body.Controls.Add(upd);
 
