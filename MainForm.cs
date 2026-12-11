@@ -200,11 +200,10 @@ public sealed class MainForm : Form
         Action rebuild = () =>
         {
             menu.Items.Clear();
-            menu.Items.Add("Mở Keep Offline", null, (_, _) => ShowFromTray());
-            menu.Items.Add(new ToolStripSeparator());
             foreach (var sess in _sessions.ToList())
             {
                 var item = new ToolStripMenuItem(sess.Account.Name) { Checked = sess == _current };
+                item.Click += async (_, _) => { ShowFromTray(); await SelectAsync(sess); };   // bấm thẳng tên tài khoản = mở tài khoản đó
                 item.DropDownItems.Add("Mở (Online)", null, async (_, _) => { ShowFromTray(); await SelectAsync(sess); if (sess.IsOffline) sess.Toggle(); });
                 item.DropDownItems.Add("Mở bản Offline", null, async (_, _) => { ShowFromTray(); await SelectAsync(sess); if (!sess.IsOffline) sess.ShowOffline(); });
                 var snap = item.DropDownItems.Add("Lưu snapshot ngay", null, async (_, _) => await sess.SnapshotAsync(manual: true));
