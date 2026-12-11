@@ -173,9 +173,18 @@ internal sealed class AccountSession : IDisposable
             int n = await PushNotesAsync(new[] { note });
             if (n == 1)
             {
-                ok = true;
-                NoteTransfer.Remove(Account.Id, new[] { id });
-                Log.Info($"[{Account.Name}] Khôi phục lên Keep thành công, đã gỡ khỏi mục đã xóa");
+                _pushing = false;
+                // Keep lưu ghi chú chậm sau khi đóng editor: chụp snapshot lặp lại tới khi thấy ghi chú xuất hiện.
+                // Không gỡ bản "đã xóa" thủ công: khi Keep đã có ghi chú, snapshot tự chuyển nó thành ghi chú thường.
+                for (int i = 0; i < 6 && !ok; i++)
+                {
+                    await Task.Delay(i == 0 ? 3000 : 4000);
+                    await SnapshotAsync();
+                    ok = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(Account.Id)).Notes
+                        .Any(x => !x.DeletedOnKeep && (x.Id == id || (x.Title == note.Title && x.Content == note.Content)));
+                }
+                if (ok) Log.Info($"[{Account.Name}] Khôi phục lên Keep thành công, ghi chú đã có lại trên Keep");
+                else Log.Warn($"[{Account.Name}] Đã đẩy nhưng chưa thấy ghi chú trên Keep, vẫn giữ trong mục đã xóa");
             }
         }
         catch (Exception ex)
@@ -189,15 +198,7 @@ internal sealed class AccountSession : IDisposable
             _pushing = false;
         }
 
-        if (ok)
-        {
-            await Task.Delay(2500);
-            await SnapshotAsync();   // lấy bản mới từ Keep về bản Offline
-        }
-        else
-        {
-            ShowOffline();   // dự phòng: về lại bản Offline để không kẹt ở trang Keep đang dở
-        }
+        if (!ok) ShowOffline();   // dự phòng: về lại bản Offline để không kẹt ở trang Keep đang dở
     }
 
     public void LoadOnline()
