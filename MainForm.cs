@@ -196,10 +196,27 @@ public sealed class MainForm : Form
     private void BuildTray()
     {
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Mở Keep Offline", null, (_, _) => ShowFromTray());
-        menu.Items.Add("Khóa ngay", null, (_, _) => { ShowFromTray(); LockNow(); });
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Thoát hẳn", null, (_, _) => { _reallyExit = true; Close(); });
+        // Dựng lại mỗi lần mở để phản ánh tài khoản hiện có, trạng thái khóa và tài khoản đang chọn
+        menu.Opening += (_, _) =>
+        {
+            menu.Items.Clear();
+            menu.Items.Add("Mở Keep Offline", null, (_, _) => ShowFromTray());
+            menu.Items.Add(new ToolStripSeparator());
+            foreach (var sess in _sessions.ToList())
+            {
+                var item = new ToolStripMenuItem(sess.Account.Name) { Checked = sess == _current };
+                item.DropDownItems.Add("Mở (Online)", null, async (_, _) => { ShowFromTray(); await SelectAsync(sess); if (sess.IsOffline) sess.Toggle(); });
+                item.DropDownItems.Add("Mở bản Offline", null, async (_, _) => { ShowFromTray(); await SelectAsync(sess); if (!sess.IsOffline) sess.ShowOffline(); });
+                var snap = item.DropDownItems.Add("Lưu snapshot ngay", null, async (_, _) => await sess.SnapshotAsync(manual: true));
+                snap.Enabled = sess.IsReady && !sess.IsOffline;
+                menu.Items.Add(item);
+            }
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Tìm trong mọi tài khoản", null, async (_, _) => { ShowFromTray(); if (!_lockScreen.Visible) await OpenSearchAsync(); });
+            if (AppLock.IsEnabled(_settings)) menu.Items.Add("Khóa ngay", null, (_, _) => { ShowFromTray(); LockNow(); });
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Thoát hẳn", null, (_, _) => { _reallyExit = true; Close(); });
+        };
         _tray = new NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
