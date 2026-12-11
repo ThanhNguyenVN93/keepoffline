@@ -20,7 +20,8 @@ public sealed partial class MainForm : Form
     private readonly Panel _sidebar = new() { Dock = DockStyle.Left, Width = 264 };
     private readonly Panel _list = new() { Dock = DockStyle.Fill, AutoScroll = true };
     private readonly Panel _sideTop = new() { Dock = DockStyle.Top, Height = 64 };
-    private readonly Label _sideBrand = new() { Text = "Keep Offline", Left = 54, Top = 19, AutoSize = true, Font = new Font("Segoe UI Semibold", 12.5f) };
+    private readonly Label _sideBrand = new() { Text = "Keep Offline", Left = 54, Top = 14, AutoSize = true, Font = new Font("Segoe UI Semibold", 12.5f) };
+    private readonly Label _sideVersion = new() { Text = "v" + Services.UpdateChecker.Current.ToString(3), Left = 56, Top = 39, AutoSize = true, Font = new Font("Segoe UI", 8f) };
     private readonly Label _caption = new() { Text = Loc.T("TÀI KHOẢN"), Dock = DockStyle.Top, Height = 26, Padding = new Padding(20, 6, 0, 0), Font = new Font("Segoe UI Semibold", 8f) };
     private readonly Panel _sideBottom = new() { Dock = DockStyle.Bottom, Height = 196, Padding = new Padding(12, 8, 12, 12) };
     private readonly Panel _sideSpacer = new() { Dock = DockStyle.Top, Height = 8 };
@@ -147,6 +148,7 @@ public sealed partial class MainForm : Form
     {
         _sideTop.Controls.Add(new LogoBadge { Left = 18, Top = 18 });
         _sideTop.Controls.Add(_sideBrand);
+        _sideTop.Controls.Add(_sideVersion);
 
         var btnAdd = new FlatButton(Loc.T("＋  Thêm tài khoản"), dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         var btnSettings = new FlatButton(Loc.T("⚙  Cài đặt"), dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
@@ -182,6 +184,7 @@ public sealed partial class MainForm : Form
         _list.BackColor = p.Sidebar;
         _sideTop.BackColor = p.Sidebar;
         _sideBrand.ForeColor = p.SidebarText;
+        _sideVersion.ForeColor = p.SidebarMuted;
         _caption.BackColor = p.Sidebar;
         _caption.ForeColor = p.SidebarMuted;
         _sideBottom.BackColor = p.Sidebar;

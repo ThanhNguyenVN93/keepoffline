@@ -107,3 +107,7 @@ Tự lưu snapshot sau khi Keep tải xong · chu kỳ tự đồng bộ (phút)
 - Sau khi lên bản mới, app hiện "Keep Offline đã lên bản X" cùng ghi chú một lần.
 - Ghi chú Release được `release.yml` tạo từ danh sách commit kể từ tag trước.
 - Lưu ý: gói không có chữ ký số; tính toàn vẹn dựa vào việc chỉ tải từ release của repo này.
+
+## Single file (1.3.2)
+
+Gói phát hành chỉ còn một file `KeepOffline.exe` (~1.2 MB): DLL của WebView2 được nhúng trong exe và tự giải ra `%LOCALAPPDATA%\KeepOffline\native` khi chạy. Phiên bản hiện ở dưới tên app trên thanh bên.

@@ -11,9 +11,9 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
 
     <!-- Thông tin assembly (hiện ở Properties > Details của KeepOffline.exe) -->
-    <Version>1.3.1</Version>
-    <AssemblyVersion>1.3.1.0</AssemblyVersion>
-    <FileVersion>1.3.1.0</FileVersion>
+    <Version>1.3.2</Version>
+    <AssemblyVersion>1.3.2.0</AssemblyVersion>
+    <FileVersion>1.3.2.0</FileVersion>
     <Product>Keep Offline</Product>
     <AssemblyTitle>Keep Offline</AssemblyTitle>
     <Description>Google Keep với bản sao lưu offline mã hóa DPAPI, nhiều tài khoản, đồng bộ/sao lưu/xuất nhập ghi chú.</Description>
@@ -21,13 +21,24 @@
     <Authors>Nguyen Thanh</Authors>
     <Copyright>Copyright © 2026 Nguyen Thanh</Copyright>
     <NeutralLanguage>vi</NeutralLanguage>
-    <InformationalVersion>1.3.1</InformationalVersion>
+    <InformationalVersion>1.3.2</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
   </PropertyGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\app-256.png" LogicalName="KeepOffline.favicon.png" />
+  </ItemGroup>
+
+  <!-- Single file: nhúng DLL của WebView2 vào exe, Program.cs giải ra lúc chạy -->
+  <PropertyGroup>
+    <WV2Dir>$(NuGetPackageRoot)microsoft.web.webview2\1.0.2903.40\</WV2Dir>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(WV2Dir)lib\net462\Microsoft.Web.WebView2.Core.dll" LogicalName="asm.Microsoft.Web.WebView2.Core.dll" />
+    <EmbeddedResource Include="$(WV2Dir)lib\net462\Microsoft.Web.WebView2.WinForms.dll" LogicalName="asm.Microsoft.Web.WebView2.WinForms.dll" />
+    <EmbeddedResource Include="$(WV2Dir)runtimes\win-x64\native\WebView2Loader.dll" LogicalName="native.x64.WebView2Loader.dll" />
+    <EmbeddedResource Include="$(WV2Dir)runtimes\win-x86\native\WebView2Loader.dll" LogicalName="native.x86.WebView2Loader.dll" />
   </ItemGroup>
 
   <ItemGroup>
