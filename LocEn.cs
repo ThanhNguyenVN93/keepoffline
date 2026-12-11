@@ -309,6 +309,8 @@ internal static class LocEn
         { "Tải quá lâu", "Download timed out" },
         { "(Không có ghi chú cho bản này.)", "(No release notes for this version.)" },
         { "Cập nhật ngay", "Update now" },
+        { "⬆ Cập nhật lên {0}", "⬆ Update to {0}" },
+        { "Kiểm tra bản mới", "Check for updates" },
         { "Có bản mới {0} (đang dùng {1}).", "New version {0} available (you have {1})." },
         { "Để sau", "Later" },
         { "Bản mới sẽ được tải về và thay thế; app tự mở lại. Dữ liệu và cài đặt của bạn được giữ nguyên.", "The new version is downloaded and replaces this one; the app restarts by itself. Your data and settings are kept." },

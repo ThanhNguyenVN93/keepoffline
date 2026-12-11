@@ -217,6 +217,14 @@ public sealed partial class MainForm : Form
             menu.Items.Add(Loc.T("Tìm trong mọi tài khoản"), null, async (_, _) => { ShowFromTray(); if (!_lockScreen.Visible) await OpenSearchAsync(); });
             if (AppLock.IsEnabled(_settings)) menu.Items.Add(Loc.T("Khóa ngay"), null, (_, _) => { ShowFromTray(); LockNow(); });
             menu.Items.Add(new ToolStripSeparator());
+            if (_pendingUpdate != null)
+            {
+                var up = _pendingUpdate;
+                var upItem = menu.Items.Add(Loc.F("⬆ Cập nhật lên {0}", up.Latest), null, async (_, _) => { ShowFromTray(); await RunUpdateFlowAsync(up); });
+                upItem.Font = new Font(upItem.Font, FontStyle.Bold);
+            }
+            else menu.Items.Add(Loc.T("Kiểm tra bản mới"), null, async (_, _) => { ShowFromTray(); await CheckUpdateManualAsync(); });
+            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Loc.T("Thoát hẳn"), null, (_, _) => { _reallyExit = true; Close(); });
         };
         rebuild();

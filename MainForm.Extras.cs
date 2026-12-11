@@ -191,6 +191,21 @@ public sealed partial class MainForm
         catch (Exception ex) { Services.Log.Warn("Hiện 'Có gì mới' lỗi: " + ex.Message); }
     }
 
+    /// <summary>Kiểm tra ngay theo yêu cầu (menu khay): luôn báo kết quả, không phụ thuộc "mỗi ngày một lần".</summary>
+    private async Task CheckUpdateManualAsync()
+    {
+        var r = await Services.UpdateChecker.CheckAsync();
+        Services.Log.Info("Kiểm tra bản mới (thủ công): " + r.State + (string.IsNullOrEmpty(r.Latest) ? "" : " " + r.Latest));
+        switch (r.State)
+        {
+            case Services.UpdateState.Newer: await RunUpdateFlowAsync(r); break;
+            case Services.UpdateState.UpToDate:
+                MessageBox.Show(this, Loc.F("Bạn đang dùng bản mới nhất ({0}).", Services.UpdateChecker.Current.ToString(3)), "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Information); break;
+            default:
+                MessageBox.Show(this, Loc.T("Không kiểm tra được (chưa có bản phát hành công khai, repo riêng tư hoặc mất mạng)."), "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Warning); break;
+        }
+    }
+
     private async Task CheckForUpdateAsync()
     {
         try
