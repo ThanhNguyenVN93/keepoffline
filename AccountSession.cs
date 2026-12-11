@@ -108,7 +108,7 @@ internal sealed class AccountSession : IDisposable
     private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         // Chỉ nhận lệnh từ trang Offline (data:), không từ trang Keep
-        if (!(View.CoreWebView2.Source ?? string.Empty).StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return;
+        if (!IsOffline) return;
         string msg = e.TryGetWebMessageAsString() ?? string.Empty;
         if (!msg.StartsWith("del:", StringComparison.Ordinal)) return;
         string id = msg.Substring(4);
