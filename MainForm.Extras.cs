@@ -66,6 +66,8 @@ public sealed partial class MainForm
 
         // Kiểm tra bản mới (tối đa mỗi ngày một lần, im lặng nếu không có gì)
         Load += async (_, _) => { await Task.Delay(45000); await CheckForUpdateAsync(); };
+        Load += async (_, _) => { await Task.Delay(4000); if (Visible) await ShowWhatsNewAsync(); else { _settings.LastRunVersion = Services.UpdateChecker.Current.ToString(3); } };
+        if (_tray != null) _tray.BalloonTipClicked += (_, _) => { if (_pendingUpdate != null) { ShowFromTray(); _ = RunUpdateFlowAsync(_pendingUpdate); } };
 
         // Giữ đường dẫn khởi động cùng Windows luôn đúng (khi đã bật mà exe bị di chuyển)
         StartupManager.Heal(_settings.StartWithWindows);
@@ -151,6 +153,44 @@ public sealed partial class MainForm
 
     // ───────────── Thông báo ─────────────
 
+    private Services.UpdateResult? _pendingUpdate;
+
+    /// <summary>Hộp thoại "Có gì mới" + Cập nhật ngay; nếu người dùng đồng ý thì thay file và mở lại app.</summary>
+    private async Task RunUpdateFlowAsync(Services.UpdateResult r)
+    {
+        try
+        {
+            _pendingUpdate = null;
+            using var dlg = new UI.UpdateDialog(Loc.F("Có bản mới {0} (đang dùng {1})", r.Latest, Services.UpdateChecker.Current.ToString(3)), r.Notes, r);
+            if (dlg.ShowDialog(this) == DialogResult.OK && dlg.StagedDir != null)
+            {
+                Services.Updater.LaunchSwap(dlg.StagedDir);
+                _reallyExit = true; Close();
+            }
+            await Task.CompletedTask;
+        }
+        catch (Exception ex) { Services.Log.Warn("Mở hộp thoại cập nhật lỗi: " + ex.Message); }
+    }
+
+    /// <summary>Sau khi vừa cập nhật (phiên bản khác lần chạy trước): hiện "Có gì mới" một lần.</summary>
+    private async Task ShowWhatsNewAsync()
+    {
+        try
+        {
+            string cur = Services.UpdateChecker.Current.ToString(3);
+            string last = _settings.LastRunVersion;
+            _settings.LastRunVersion = cur;
+            _settings.Save();
+            if (string.IsNullOrEmpty(last) || last == cur) return;   // lần đầu cài hoặc không đổi
+            var lastV = Services.UpdateChecker.ParseTag(last);
+            if (lastV == null || lastV >= Services.UpdateChecker.Current) return;   // chỉ khi nâng cấp, không hiện khi hạ cấp
+            string notes = await Services.UpdateChecker.FetchNotesAsync(Services.UpdateChecker.Current);
+            using var dlg = new UI.UpdateDialog(Loc.F("Keep Offline đã lên bản {0}", cur), notes, null);
+            dlg.ShowDialog(this);
+        }
+        catch (Exception ex) { Services.Log.Warn("Hiện 'Có gì mới' lỗi: " + ex.Message); }
+    }
+
     private async Task CheckForUpdateAsync()
     {
         try
@@ -166,7 +206,12 @@ public sealed partial class MainForm
             {
                 _settings.SkippedVersion = r.Latest;   // chỉ báo một lần cho mỗi phiên bản
                 _settings.Save();
-                ShowNotice("Keep Offline", Loc.F("Có bản mới {0}. Mở Cài đặt > Cập nhật để tải.", r.Latest));
+                _pendingUpdate = r;
+                if (Visible && WindowState != FormWindowState.Minimized) await RunUpdateFlowAsync(r);   // đang xem app: hiện luôn hộp thoại
+                else if (_tray != null)
+                {
+                    try { _tray.ShowBalloonTip(8000, "Keep Offline", Loc.F("Có bản mới {0}. Bấm vào đây để xem có gì mới và cập nhật.", r.Latest), ToolTipIcon.Info); } catch { }
+                }
             }
         }
         catch (Exception ex) { Services.Log.Warn("Kiểm tra bản mới lỗi: " + ex.Message); }

@@ -544,6 +544,7 @@ public sealed partial class MainForm : Form
             Theme.Apply(_settings.OfflineTheme);
         }
         RefreshLockButton();
+        if (dlg.PendingUpdate != null) _ = RunUpdateFlowAsync(dlg.PendingUpdate);
     }
 
     private void ApplySyncTimer()

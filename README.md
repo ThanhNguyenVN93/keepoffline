@@ -98,3 +98,12 @@ Tự lưu snapshot sau khi Keep tải xong · chu kỳ tự đồng bộ (phút)
 - **Đồng bộ hai chiều:** nút "⇄ Đồng bộ hai chiều" trong cửa sổ Chép/Nhập: ghi chú mới ở mỗi bên được chép sang bên kia (cả bản sao lưu lẫn Google Keep). Chỉ thêm, không xóa/ghi đè; ghi chú trùng tiêu đề nhưng khác nội dung được giữ cả hai bản và báo xung đột; ghi chú đã xóa không hồi sinh.
 - **Ảnh đính kèm:** ảnh trong ghi chú được tải qua CDP, thu nhỏ (≤900px, JPEG) và lưu mã hóa cùng ghi chú, hiện trong bản Offline (tối đa 6 ảnh/ghi chú; tắt được trong Cài đặt). Lưu ý: chưa kiểm chứng với ghi chú có ảnh thật; ảnh không được đẩy lên Keep khi đồng bộ.
 - **CI/Release:** `.github/workflows/ci.yml` build + `--selftest` + `tools/check-loc.ps1` (mọi chuỗi `Loc.T` phải có bản dịch). Đẩy tag `v1.2.0` để tự tạo GitHub Release kèm file zip.
+
+## Tự cập nhật + "Có gì mới" (1.3.0)
+
+- Khi có bản mới (kiểm tra mỗi ngày, hoặc nút trong Cài đặt > Cập nhật) app hiện hộp thoại **"Có gì mới"** với ghi chú của bản phát hành và nút **Cập nhật ngay**.
+- Cập nhật: tải zip đính kèm Release (chỉ nhận file từ chính repo này, qua https) → giải nén ra thư mục tạm → kiểm tra có `KeepOffline.exe` và phiên bản mới hơn → app thoát, một tập lệnh `.cmd` chờ tiến trình kết thúc, **sao lưu bản cũ**, chép đè, nếu chép lỗi thì **khôi phục bản cũ**, rồi mở lại app. Dữ liệu/cài đặt nằm ở `%LOCALAPPDATA%` nên giữ nguyên.
+- Thư mục cài đặt không ghi được (vd. Program Files) thì báo lỗi và bạn tải thủ công.
+- Sau khi lên bản mới, app hiện "Keep Offline đã lên bản X" cùng ghi chú một lần.
+- Ghi chú Release được `release.yml` tạo từ danh sách commit kể từ tag trước.
+- Lưu ý: gói không có chữ ký số; tính toàn vẹn dựa vào việc chỉ tải từ release của repo này.

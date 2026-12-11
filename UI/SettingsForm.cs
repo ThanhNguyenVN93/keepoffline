@@ -197,6 +197,9 @@ internal sealed class SettingsForm : Form
         return true;
     }
 
+    /// <summary>Bản mới người dùng chọn cập nhật từ Cài đặt; MainForm xử lý sau khi hộp thoại đóng.</summary>
+    public UpdateResult? PendingUpdate { get; private set; }
+
     private async System.Threading.Tasks.Task CheckUpdateNowAsync(FlatButton btn)
     {
         btn.Enabled = false;
@@ -206,10 +209,12 @@ internal sealed class SettingsForm : Form
         switch (r.State)
         {
             case UpdateState.Newer:
-                _updateState.Text = Loc.F("Có bản mới {0} (đang dùng {1}). Mở trang tải?", r.Latest, UpdateChecker.Current.ToString(3));
-                if (MessageBox.Show(this, _updateState.Text, "Keep Offline", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                _updateState.Text = Loc.F("Có bản mới {0} (đang dùng {1}).", r.Latest, UpdateChecker.Current.ToString(3));
+                if (MessageBox.Show(this, Loc.F("Có bản mới {0} (đang dùng {1}). Xem có gì mới và cập nhật?", r.Latest, UpdateChecker.Current.ToString(3)), "Keep Offline", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                 {
-                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(r.Url) { UseShellExecute = true }); } catch { }
+                    PendingUpdate = r;
+                    DialogResult = DialogResult.OK;   // lưu cài đặt rồi đóng; MainForm mở hộp thoại cập nhật
+                    Close();
                 }
                 break;
             case UpdateState.UpToDate:

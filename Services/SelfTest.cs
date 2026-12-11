@@ -223,6 +223,42 @@ internal static class SelfTest
             Check("chép sang tài khoản khác kèm ảnh", added == 1 && NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath("imgacc2")).Notes[0].Images.Count == 1);
         });
 
+        Case("tự cập nhật", () =>
+        {
+            Check("chỉ tin file của repo này", Updater.IsTrustedAsset("https://github.com/" + UpdateChecker.Repo + "/releases/download/v1/x.zip")
+                && !Updater.IsTrustedAsset("https://evil.example.com/x.zip") && !Updater.IsTrustedAsset("http://github.com/" + UpdateChecker.Repo + "/releases/download/v1/x.zip") && !Updater.IsTrustedAsset(""));
+            var rel = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, object>>(
+                "{\"assets\":[{\"name\":\"a.txt\",\"browser_download_url\":\"https://github.com/" + UpdateChecker.Repo + "/releases/download/v1/a.txt\"},{\"name\":\"K.zip\",\"browser_download_url\":\"https://github.com/" + UpdateChecker.Repo + "/releases/download/v1/K.zip\"}]}");
+            Check("chọn đúng file zip", UpdateChecker.PickAsset(rel).EndsWith("/K.zip"));
+            var bad = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, object>>("{\"assets\":[{\"name\":\"K.zip\",\"browser_download_url\":\"https://evil.example.com/K.zip\"}]}");
+            Check("bỏ zip từ nguồn lạ", UpdateChecker.PickAsset(bad) == "");
+
+            string script = Updater.BuildScript(1234, @"C:\t\staged", @"C:\Apps\Keep Offline", @"C:\t\backup", "KeepOffline.exe");
+            Check("script chờ đúng PID, sao lưu, chép, khôi phục khi lỗi, mở lại",
+                script.Contains("PID eq 1234") && script.Contains("xcopy \"C:\\Apps\\Keep Offline\\*\" \"C:\\t\\backup\\\"") && script.Contains("robocopy \"C:\\t\\staged\" \"C:\\Apps\\Keep Offline\"")
+                && script.Contains("if errorlevel 8") && script.Contains("start \"\" \"C:\\Apps\\Keep Offline\\KeepOffline.exe\""));
+
+            string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            string src = Path.Combine(tmp, "pkg-src"); Directory.CreateDirectory(Path.Combine(src, "KeepOffline"));
+            File.Copy(exe, Path.Combine(src, "KeepOffline", "KeepOffline.exe"), true);
+            string zip = Path.Combine(tmp, "pkg.zip");
+            System.IO.Compression.ZipFile.CreateFromDirectory(src, zip);
+            string dir = Updater.Stage(zip, Path.Combine(tmp, "pkg-out"), new Version(0, 0, 1));
+            Check("giải nén gói và tìm thấy exe trong thư mục con", File.Exists(Path.Combine(dir, "KeepOffline.exe")));
+            bool threw = false;
+            try { Updater.Stage(zip, Path.Combine(tmp, "pkg-out2"), new Version(99, 0, 0)); } catch (InvalidDataException) { threw = true; }
+            Check("gói không mới hơn thì bị từ chối", threw);
+            string empty = Path.Combine(tmp, "empty.zip");
+            Directory.CreateDirectory(Path.Combine(tmp, "emp")); File.WriteAllText(Path.Combine(tmp, "emp", "a.txt"), "x");
+            System.IO.Compression.ZipFile.CreateFromDirectory(Path.Combine(tmp, "emp"), empty);
+            threw = false;
+            try { Updater.Stage(empty, Path.Combine(tmp, "pkg-out3"), new Version(0, 0, 1)); } catch (InvalidDataException) { threw = true; }
+            Check("gói thiếu KeepOffline.exe thì bị từ chối", threw);
+            Check("ghi chú Markdown được làm gọn", UI.UpdateDialog.Clean("## What's Changed\n* feat: **abc** by @x\n").Contains("• feat: abc by @x") && !UI.UpdateDialog.Clean("## T").StartsWith("#"));
+            Check("ghi chú rỗng có chữ thay thế", UI.UpdateDialog.Clean("  ").Length > 5);
+            Check("thư mục tạm ghi được, thư mục lạ không", Updater.CanWrite(tmp) && !Updater.CanWrite(Path.Combine(tmp, "khong-ton-tai")));
+        });
+
         Case("Lịch sử bản sao lưu", () =>
         {
             string p = AppPaths.NotesPath("h1");

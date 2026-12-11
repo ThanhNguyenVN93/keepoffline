@@ -15,6 +15,10 @@ internal sealed class UpdateResult
     public string Latest { get; set; } = string.Empty;
     public string Url { get; set; } = string.Empty;
     public string Reason { get; set; } = string.Empty;
+    /// <summary>Ghi chú phát hành (Markdown thô) — hiển thị ở hộp thoại "Có gì mới".</summary>
+    public string Notes { get; set; } = string.Empty;
+    /// <summary>Địa chỉ file zip đính kèm bản phát hành (rỗng nếu không có).</summary>
+    public string AssetUrl { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -46,27 +50,54 @@ internal static class UpdateChecker
         return new UpdateResult { State = latest > current ? UpdateState.Newer : UpdateState.UpToDate, Latest = latest.ToString(3), Url = string.IsNullOrEmpty(url) ? ReleasesPage : url };
     }
 
+    /// <summary>Đọc JSON từ GitHub API; ném WebException khi 404 v.v.</summary>
+    private static async Task<Dictionary<string, object>> GetJsonAsync(string path)
+    {
+        ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2
+        using var wc = new WebClient { Encoding = System.Text.Encoding.UTF8 };
+        wc.Headers[HttpRequestHeader.UserAgent] = "KeepOffline-UpdateCheck";
+        wc.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
+        var dl = wc.DownloadStringTaskAsync("https://api.github.com/repos/" + Repo + path);
+        if (await Task.WhenAny(dl, Task.Delay(10000)) != dl) { wc.CancelAsync(); throw new TimeoutException(); }
+        return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(await dl);
+    }
+
+    private static string Str(Dictionary<string, object> d, string key) => d.TryGetValue(key, out var v) ? v?.ToString() ?? "" : "";
+
+    /// <summary>Lấy file .zip trong danh sách assets của bản phát hành (chỉ nhận địa chỉ thuộc repo này).</summary>
+    public static string PickAsset(Dictionary<string, object> release)
+    {
+        if (release.TryGetValue("assets", out var a) && a is System.Collections.IEnumerable list)
+            foreach (var x in list)
+                if (x is Dictionary<string, object> d && Str(d, "name").EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    string url = Str(d, "browser_download_url");
+                    if (Updater.IsTrustedAsset(url)) return url;
+                }
+        return string.Empty;
+    }
+
     public static async Task<UpdateResult> CheckAsync()
     {
         try
         {
-            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2
-            using var wc = new WebClient { Encoding = System.Text.Encoding.UTF8 };
-            wc.Headers[HttpRequestHeader.UserAgent] = "KeepOffline-UpdateCheck";
-            wc.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
-            string json;
-            var dl = wc.DownloadStringTaskAsync("https://api.github.com/repos/" + Repo + "/releases/latest");
-            if (await Task.WhenAny(dl, Task.Delay(10000)) != dl) { wc.CancelAsync(); return new UpdateResult { State = UpdateState.Unavailable, Reason = "timeout" }; }
-            json = await dl;   // 404: repo riêng tư hoặc chưa có bản phát hành → WebException bên dưới
-            var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
-            string tag = d.TryGetValue("tag_name", out var t) ? t?.ToString() ?? "" : "";
-            string url = d.TryGetValue("html_url", out var u) ? u?.ToString() ?? "" : "";
-            return Compare(tag, url, Current);
+            var d = await GetJsonAsync("/releases/latest");   // 404: chưa có bản phát hành
+            var r = Compare(Str(d, "tag_name"), Str(d, "html_url"), Current);
+            r.Notes = Str(d, "body");
+            r.AssetUrl = PickAsset(d);
+            return r;
         }
         catch (Exception ex)
         {
             string code = (ex as WebException)?.Response is HttpWebResponse r ? ((int)r.StatusCode).ToString() : ex.GetType().Name;
             return new UpdateResult { State = UpdateState.Unavailable, Reason = code };
         }
+    }
+
+    /// <summary>Ghi chú của đúng phiên bản đang chạy (dùng cho "Có gì mới" sau khi cập nhật). Rỗng nếu không lấy được.</summary>
+    public static async Task<string> FetchNotesAsync(Version v)
+    {
+        try { return Str(await GetJsonAsync("/releases/tags/v" + v.ToString(3)), "body"); }
+        catch { return string.Empty; }
     }
 }

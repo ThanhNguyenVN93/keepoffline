@@ -55,6 +55,8 @@ internal sealed class AppSettings
     public bool CheckUpdates { get; set; } = true;
     public string LastUpdateCheck { get; set; } = string.Empty;
     public string SkippedVersion { get; set; } = string.Empty;
+    /// <summary>Phiên bản đã chạy lần trước (để hiện "Có gì mới" sau khi cập nhật).</summary>
+    public string LastRunVersion { get; set; } = string.Empty;
 
     /// <summary>Phím tắt toàn cục Ctrl+Alt+K để mở app.</summary>
     public bool HotkeyEnabled { get; set; } = true;
