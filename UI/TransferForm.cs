@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using KeepOffline.Services;
 
@@ -27,9 +28,13 @@ internal sealed class TransferForm : Form
     /// <summary>Khác rỗng nếu người dùng bấm "Mở Keep của tài khoản đích" (MainForm sẽ chuyển tới tài khoản đó).</summary>
     public string OpenAccountId { get; private set; } = string.Empty;
 
-    public TransferForm(List<Account> accounts)
+    private readonly Func<string, List<NoteItem>, Action<int, int>, Task<int>> _push;
+    private FlatButton _pushBtn = null!;
+
+    public TransferForm(List<Account> accounts, Func<string, List<NoteItem>, Action<int, int>, Task<int>> push)
     {
         _accounts = accounts;
+        _push = push;
         var p = Theme.Current;
         DialogKit.Setup(this, "Xuất / Nhập ghi chú", 1040, 640);
         FormBorderStyle = FormBorderStyle.Sizable;
@@ -132,6 +137,8 @@ internal sealed class TransferForm : Form
         var export = new FlatButton("Xuất gói…");
         var import = new FlatButton("Nhập gói…");
         var openKeep = new FlatButton("Mở Keep của tài khoản đích");
+        _pushBtn = new FlatButton("Đẩy lên Keep (tự động)", primary: true);
+        _pushBtn.Click += async (_, _) => await PushSelectedAsync();
         var close = new FlatButton("Đóng", primary: true) { DialogResult = DialogResult.OK, MinimumSize = new Size(88, 34) };
         export.Click += (_, _) => ExportPackage();
         import.Click += (_, _) => ImportPackage();
@@ -144,6 +151,7 @@ internal sealed class TransferForm : Form
         buttons.Controls.Add(export);
         buttons.Controls.Add(import);
         buttons.Controls.Add(openKeep);
+        buttons.Controls.Add(_pushBtn);
         var spacer = new Panel { Width = 250, Height = 1 };
         close.Anchor = AnchorStyles.Right;
         footer.Controls.Add(buttons);
@@ -230,6 +238,37 @@ internal sealed class TransferForm : Form
         LoadPane(to);
         ShowMessage($"Đã chép {added} ghi chú vào bản sao lưu của \"{dst.Name}\"" + (skipped > 0 ? $", bỏ qua {skipped} ghi chú đã có." : ".") +
                     " Để đưa lên Google Keep: mở bản Offline của tài khoản đích → Copy → dán vào Keep.");
+    }
+
+    private async Task PushSelectedAsync()
+    {
+        var dst = _right.Account;
+        if (dst == null) return;
+        var notes = Checked(_right);
+        if (notes.Count == 0)
+        {
+            ShowMessage("Hãy tick ghi chú ở bên ĐÍCH (cột phải) cần đẩy lên Google Keep của tài khoản đó.");
+            return;
+        }
+        var ask = MessageBox.Show(this,
+            $"Sẽ tự động tạo {notes.Count} ghi chú mới trên Google Keep của \"{dst.Name}\".\n\nĐể app điều khiển trang Keep, đừng thao tác chuột/bàn phím trong lúc chạy. Tiếp tục?",
+            "Đẩy lên Keep", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (ask != DialogResult.Yes) return;
+
+        _pushBtn.Enabled = false;
+        try
+        {
+            int n = await _push(dst.Id, notes, (d, t) => ShowMessage($"Đang đẩy lên Keep… {d}/{t}"));
+            ShowMessage($"Đã tạo {n} ghi chú trên Google Keep của \"{dst.Name}\". Danh sách sẽ tự cập nhật ở lần đồng bộ kế tiếp.");
+        }
+        catch (Exception ex)
+        {
+            ShowMessage("Không đẩy được: " + ex.Message);
+        }
+        finally
+        {
+            _pushBtn.Enabled = true;
+        }
     }
 
     private void ExportPackage()

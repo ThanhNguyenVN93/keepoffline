@@ -319,9 +319,20 @@ public sealed class MainForm : Form
         }
     }
 
+    private async Task<int> PushToKeepAsync(string accountId, List<NoteItem> notes, Action<int, int> progress)
+    {
+        var target = _sessions.FirstOrDefault(x => x.Account.Id == accountId)
+            ?? throw new InvalidOperationException("Không tìm thấy tài khoản.");
+        await SelectAsync(target);
+        if (target.IsOffline) target.LoadOnline();
+        int n = await target.PushNotesAsync(notes, progress);
+        await target.SnapshotAsync();
+        return n;
+    }
+
     private async Task OpenTransferAsync()
     {
-        using var dlg = new TransferForm(_settings.Accounts);
+        using var dlg = new TransferForm(_settings.Accounts, PushToKeepAsync);
         dlg.ShowDialog(this);
         foreach (var s in _sessions) s.RefreshOfflineIfShown();
 
