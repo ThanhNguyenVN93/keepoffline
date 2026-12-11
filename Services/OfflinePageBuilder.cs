@@ -1,62 +1,82 @@
+using System.Linq;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace KeepOffline.Services;
 
 internal static class OfflinePageBuilder
 {
+    private static readonly Regex Transparent = new(@"rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|^transparent$", RegexOptions.IgnoreCase);
+
+    private static string RenderCard(NoteItem note)
+    {
+        string color = (note.Color ?? string.Empty).Trim();
+        bool hasColor = color.Length > 0 && !Transparent.IsMatch(color) && !Regex.IsMatch(color, @"^(#fff(fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))$", RegexOptions.IgnoreCase);
+        string style = hasColor ? $" style=\"background:{WebUtility.HtmlEncode(color)}\"" : string.Empty;
+        string cls = hasColor ? "card colored" : "card";
+
+        string title = WebUtility.HtmlEncode(note.Title);
+        string titleHtml = string.IsNullOrWhiteSpace(note.Title) ? string.Empty : $"<h3>{title}</h3>";
+        string body = string.IsNullOrWhiteSpace(note.Content)
+            ? string.Empty
+            : $"<div class=\"text\">{WebUtility.HtmlEncode(note.Content).Replace("\n", "<br>")}</div>";
+
+        var checklistHtml = new StringBuilder();
+        if (note.Checklist.Count > 0)
+        {
+            checklistHtml.Append("<ul class=\"checklist\">");
+            foreach (var item in note.Checklist)
+            {
+                string c = item.Checked ? "done" : "";
+                checklistHtml.Append($"<li class=\"{c}\"><span class=\"box\"></span><span>{WebUtility.HtmlEncode(item.Text)}</span></li>");
+            }
+            checklistHtml.Append("</ul>");
+        }
+
+        string labelsHtml = string.Concat(note.Labels.Select(l => $"<span class=\"label\">{WebUtility.HtmlEncode(l)}</span>"));
+        string search = WebUtility.HtmlEncode((note.Title + " " + note.Content + " " + string.Join(" ", note.Labels) + " " + string.Join(" ", note.Checklist.Select(i => i.Text))).ToLowerInvariant());
+
+        return $"""
+            <article class="{cls}"{style} data-search="{search}">
+              {titleHtml}{body}{checklistHtml}
+              <footer>
+                <div class="labels">{labelsHtml}</div>
+                <button class="copy-btn" type="button" onclick="copyNote(this)" title="Copy nội dung">Copy</button>
+              </footer>
+            </article>
+            """;
+    }
+
     public static string BuildHtml(NotesSnapshot snapshot)
     {
-        var cards = new StringBuilder();
-        foreach (var note in snapshot.Notes)
+        var pinned = snapshot.Notes.Where(n => n.IsPinned).ToList();
+        var others = snapshot.Notes.Where(n => !n.IsPinned).ToList();
+
+        var sections = new StringBuilder();
+        if (pinned.Count > 0)
         {
-            string bg = string.IsNullOrWhiteSpace(note.Color) ? "#ffffff" : note.Color;
-            string title = WebUtility.HtmlEncode(note.Title);
-            string body = WebUtility.HtmlEncode(note.Content).Replace("\n", "<br>");
-
-            var checklistHtml = new StringBuilder();
-            if (note.Checklist.Count > 0)
-            {
-                checklistHtml.Append("<ul class=\"checklist\">");
-                foreach (var item in note.Checklist)
-                {
-                    string mark = item.Checked ? "☑" : "☐";
-                    string cls = item.Checked ? "checked" : "";
-                    checklistHtml.Append($"<li class=\"{cls}\">{mark} {WebUtility.HtmlEncode(item.Text)}</li>");
-                }
-                checklistHtml.Append("</ul>");
-            }
-
-            var labelsHtml = new StringBuilder();
-            foreach (var label in note.Labels)
-            {
-                labelsHtml.Append($"<span class=\"label\">{WebUtility.HtmlEncode(label)}</span>");
-            }
-
-            string pinBadge = note.IsPinned ? "<span class=\"pin\">📌</span>" : "";
-
-            cards.Append($"""
-                <article class="card" style="background:{WebUtility.HtmlEncode(bg)}" data-search="{WebUtility.HtmlEncode((note.Title + " " + note.Content).ToLowerInvariant())}">
-                  <div class="card-head">
-                    <h3>{title}</h3>
-                    {pinBadge}
-                  </div>
-                  <div class="card-body">{body}{checklistHtml}</div>
-                  <div class="card-foot">
-                    <div class="labels">{labelsHtml}</div>
-                    <button class="copy-btn" onclick="copyNote(this)">Copy</button>
-                  </div>
-                </article>
-                """);
+            sections.Append("<h2 class=\"section\">Đã ghim</h2><div class=\"grid\">");
+            pinned.ForEach(n => sections.Append(RenderCard(n)));
+            sections.Append("</div>");
+        }
+        if (others.Count > 0)
+        {
+            if (pinned.Count > 0) sections.Append("<h2 class=\"section\">Khác</h2>");
+            sections.Append("<div class=\"grid\">");
+            others.ForEach(n => sections.Append(RenderCard(n)));
+            sections.Append("</div>");
         }
 
         string emptyState = snapshot.Notes.Count == 0
-            ? "<p class=\"empty\">Chưa có bản sao lưu cục bộ. Hãy kết nối mạng để đồng bộ Google Keep lần đầu.</p>"
-            : string.Empty;
+            ? "<div class=\"empty\"><div class=\"empty-icon\">&#128221;</div><h2>Chưa có bản sao lưu</h2><p>Hãy kết nối mạng và mở Google Keep để đồng bộ lần đầu.</p></div>"
+            : "<div class=\"empty\" id=\"noresult\" hidden><div class=\"empty-icon\">&#128269;</div><h2>Không tìm thấy ghi chú</h2><p>Thử từ khóa khác.</p></div>";
 
         string syncedAt = string.IsNullOrWhiteSpace(snapshot.LastSyncedUtc)
             ? "Chưa đồng bộ"
             : WebUtility.HtmlEncode(snapshot.LastSyncedUtc);
+        string cards = sections.ToString();
+        int total = snapshot.Notes.Count;
 
         return $$"""
             <!DOCTYPE html>
@@ -66,55 +86,88 @@ internal static class OfflinePageBuilder
               <meta name="viewport" content="width=device-width, initial-scale=1" />
               <title>Keep Offline (Chỉ đọc)</title>
               <style>
+                :root { --bg:#f6f7f9; --surface:#fff; --ink:#202124; --muted:#5f6368; --line:#e3e5e8; --accent:#fbbc04; --accent-ink:#b06000; --accent-soft:#fef7e0; --shadow:0 1px 2px rgba(60,64,67,.12), 0 1px 3px 1px rgba(60,64,67,.08); }
+                @media (prefers-color-scheme: dark) { :root { --bg:#17181b; --surface:#232529; --ink:#e8eaed; --muted:#9aa0a6; --line:#34373c; --accent-soft:#3a2f10; --accent-ink:#fdd663; --shadow:0 1px 2px rgba(0,0,0,.5); } }
                 * { box-sizing: border-box; }
-                body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #f1f3f4; color: #202124; }
-                header { position: sticky; top: 0; z-index: 10; display: flex; gap: 12px; align-items: center; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e0e0e0; }
-                .badge { background: #fef7e0; color: #b06000; border: 1px solid #fbbc04; padding: 4px 10px; border-radius: 16px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-                input[type="search"] { flex: 1; padding: 8px 14px; border-radius: 8px; border: 1px solid #dadce0; background: #f1f3f4; font-size: 14px; outline: none; }
-                input[type="search"]:focus { background: #fff; border-color: #1a73e8; }
-                .meta { font-size: 12px; color: #5f6368; white-space: nowrap; }
-                main { padding: 20px; column-count: 4; column-gap: 16px; }
-                @media (max-width: 1100px) { main { column-count: 3; } }
-                @media (max-width: 780px) { main { column-count: 2; } }
-                @media (max-width: 500px) { main { column-count: 1; } }
-                .card { break-inside: avoid; margin-bottom: 16px; padding: 14px; border-radius: 8px; border: 1px solid #e0e0e0; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-                .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-                .card-head h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
-                .card-body { font-size: 13.5px; line-height: 1.5; white-space: normal; word-break: break-word; }
-                .checklist { list-style: none; padding: 0; margin: 6px 0 0; }
-                .checklist li.checked { text-decoration: line-through; color: #5f6368; }
-                .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; }
-                .label { display: inline-block; font-size: 11px; background: rgba(0,0,0,.07); padding: 2px 8px; border-radius: 12px; margin-right: 4px; }
-                .copy-btn { border: none; background: rgba(0,0,0,.06); border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
-                .copy-btn:hover { background: rgba(0,0,0,.12); }
-                .empty { text-align: center; color: #5f6368; margin-top: 60px; font-size: 15px; }
+                html { scroll-behavior: smooth; }
+                body { margin:0; font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+                header { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:14px; padding:12px 24px; background:var(--surface); border-bottom:1px solid var(--line); }
+                .search { position:relative; flex:1; max-width:640px; margin:0 auto; }
+                .search svg { position:absolute; left:14px; top:50%; transform:translateY(-50%); width:18px; height:18px; fill:var(--muted); }
+                input[type="search"] { width:100%; padding:10px 16px 10px 42px; border-radius:24px; border:1px solid transparent; background:var(--bg); color:var(--ink); font:inherit; font-size:14px; outline:none; transition:box-shadow .15s, background .15s; }
+                input[type="search"]:focus { background:var(--surface); box-shadow:var(--shadow); border-color:var(--line); }
+                .badge { display:inline-flex; align-items:center; gap:6px; background:var(--accent-soft); color:var(--accent-ink); padding:5px 12px; border-radius:16px; font-size:12px; font-weight:600; white-space:nowrap; }
+                .badge::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+                .meta { font-size:12px; color:var(--muted); white-space:nowrap; text-align:right; line-height:1.35; }
+                main { max-width:1400px; margin:0 auto; padding:8px 24px 48px; }
+                .section { margin:24px 4px 12px; font-size:11px; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+                .grid { column-width:240px; column-gap:16px; }
+                .card { break-inside:avoid; display:inline-block; width:100%; margin:0 0 16px; padding:14px 16px 10px; border-radius:12px; border:1px solid var(--line); background:var(--surface); box-shadow:none; transition:box-shadow .15s, transform .15s; }
+                .card.colored { color:#202124; border-color:rgba(0,0,0,.08); }
+                .card:hover { box-shadow:var(--shadow); transform:translateY(-1px); }
+                .card h3 { margin:0 0 8px; font-size:15px; font-weight:600; line-height:1.35; word-break:break-word; }
+                .text { font-size:13.5px; line-height:1.55; word-break:break-word; }
+                .checklist { list-style:none; padding:0; margin:6px 0 0; }
+                .checklist li { display:flex; gap:8px; align-items:flex-start; padding:3px 0; font-size:13.5px; line-height:1.45; }
+                .checklist .box { flex:none; width:14px; height:14px; margin-top:3px; border:1.5px solid currentColor; border-radius:3px; opacity:.55; }
+                .checklist li.done { text-decoration:line-through; opacity:.55; }
+                .checklist li.done .box { background:currentColor; }
+                footer { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; min-height:26px; }
+                .labels { display:flex; flex-wrap:wrap; gap:4px; }
+                .label { font-size:11px; background:rgba(128,128,128,.18); padding:2px 9px; border-radius:10px; }
+                .copy-btn { border:none; background:transparent; color:inherit; border-radius:6px; padding:4px 10px; cursor:pointer; font:inherit; font-size:12px; opacity:0; transition:opacity .15s, background .15s; }
+                .card:hover .copy-btn, .copy-btn:focus { opacity:.8; }
+                .copy-btn:hover { background:rgba(128,128,128,.2); }
+                .empty { text-align:center; color:var(--muted); margin:90px auto; }
+                .empty[hidden] { display:none; }
+                .empty-icon { font-size:48px; margin-bottom:8px; }
+                .empty h2 { margin:0 0 6px; color:var(--ink); font-size:18px; }
+                .empty p { margin:0; font-size:14px; }
+                @media (max-width:700px) { .meta { display:none; } header { padding:10px 14px; } main { padding:4px 14px 40px; } }
               </style>
             </head>
             <body>
               <header>
-                <span class="badge">Offline • Chỉ đọc</span>
-                <input type="search" id="q" placeholder="Tìm ghi chú đã lưu..." oninput="filterNotes(this.value)" />
-                <span class="meta">Sync gần nhất: {{syncedAt}}</span>
+                <span class="badge">Offline · Chỉ đọc</span>
+                <div class="search">
+                  <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                  <input type="search" id="q" placeholder="Tìm trong {{total}} ghi chú..." autocomplete="off" oninput="filterNotes(this.value)" />
+                </div>
+                <div class="meta">Đồng bộ gần nhất<br><b>{{syncedAt}}</b></div>
               </header>
-              {{emptyState}}
-              <main id="grid">{{cards}}</main>
+              <main>
+                {{emptyState}}
+                {{cards}}
+              </main>
               <script>
                 function filterNotes(q) {
                   const term = (q || '').trim().toLowerCase();
+                  let shown = 0;
                   document.querySelectorAll('.card').forEach(el => {
-                    const hay = el.getAttribute('data-search') || '';
-                    el.style.display = hay.includes(term) ? '' : 'none';
+                    const ok = (el.getAttribute('data-search') || '').includes(term);
+                    el.style.display = ok ? '' : 'none';
+                    if (ok) shown++;
                   });
+                  document.querySelectorAll('.grid').forEach(g => {
+                    const any = Array.from(g.children).some(c => c.style.display !== 'none');
+                    g.style.display = any ? '' : 'none';
+                    if (g.previousElementSibling && g.previousElementSibling.classList.contains('section'))
+                      g.previousElementSibling.style.display = any ? '' : 'none';
+                  });
+                  const nr = document.getElementById('noresult');
+                  if (nr) nr.hidden = shown !== 0;
                 }
                 function copyNote(btn) {
                   const card = btn.closest('.card');
                   const title = card.querySelector('h3')?.innerText || '';
-                  const body = card.querySelector('.card-body')?.innerText || '';
-                  const text = [title, body].filter(Boolean).join('\n\n');
+                  const body = card.querySelector('.text')?.innerText || '';
+                  const list = Array.from(card.querySelectorAll('.checklist li')).map(li => (li.classList.contains('done') ? '[x] ' : '[ ] ') + li.innerText.trim()).join('\n');
+                  const text = [title, body, list].filter(Boolean).join('\n\n');
                   navigator.clipboard?.writeText(text);
-                  btn.innerText = 'Đã copy';
+                  btn.innerText = 'Đã copy ✓';
                   setTimeout(() => btn.innerText = 'Copy', 1200);
                 }
+                document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement.id !== 'q') { e.preventDefault(); document.getElementById('q').focus(); } });
               </script>
             </body>
             </html>
