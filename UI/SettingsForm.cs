@@ -24,6 +24,9 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _startWithWin = new() { Text = "Khởi động cùng Windows (ẩn dưới khay hệ thống)", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
     private readonly TextBox _backupDir = new() { Width = 250, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
     private readonly NumericUpDown _backupHours = new() { Width = 72, Minimum = 0, Maximum = 720, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
+    private readonly FlatButton _setPw = new FlatButton("Đặt mật khẩu…");
+    private readonly FlatButton _offPw = new FlatButton("Tắt khóa");
+    private readonly Label _lockHintMin = new Label { Text = "phút không thao tác (0 = tắt)", AutoSize = true, Margin = new Padding(0, 5, 0, 0) };
     private readonly FlatButton _bkClear = new FlatButton("Bỏ mật khẩu");
     private readonly FlatButton _bkPw = new FlatButton("Đặt mật khẩu sao lưu…");
     private readonly Label _backupState = new() { AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 6, 0, 0) };
@@ -106,8 +109,8 @@ internal sealed class SettingsForm : Form
         var sec = DialogKit.Card("Bảo mật", CardWidth);
         sec.Controls.Add(_lockState);
         var secBtns = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0) };
-        var setPw = new FlatButton("Đặt / đổi mật khẩu…") { Margin = new Padding(0, 0, 8, 0) };
-        var offPw = new FlatButton("Tắt khóa") { Margin = new Padding(0) };
+        var setPw = _setPw; setPw.Margin = new Padding(0, 0, 8, 0);
+        var offPw = _offPw; offPw.Margin = new Padding(0);
         setPw.Click += (_, _) => SetPassword();
         offPw.Click += (_, _) => DisableLock();
         secBtns.Controls.Add(setPw);
@@ -116,7 +119,7 @@ internal sealed class SettingsForm : Form
         var secRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0, 10, 0, 0), BackColor = Color.Transparent };
         secRow.Controls.Add(new Label { Text = "Tự khóa sau", AutoSize = true, Margin = new Padding(0, 5, 8, 0) });
         secRow.Controls.Add(_lockMinutes);
-        secRow.Controls.Add(new Label { Text = "phút không thao tác (0 = tắt)", AutoSize = true, Margin = new Padding(0, 5, 0, 0) });
+        secRow.Controls.Add(_lockHintMin);
         sec.Controls.Add(secRow);
         sec.Controls.Add(DialogKit.Hint("Nút Khóa ngay ở thanh bên khóa app tức thì. Quên mật khẩu thì không mở lại được app; khi đó xóa file settings.json trong thư mục dữ liệu (ghi chú vẫn còn).", CardWidth - 32));
         body.Controls.Add(sec);
@@ -183,8 +186,15 @@ internal sealed class SettingsForm : Form
         RefreshBackupState();
     }
 
-    private void RefreshLockState() =>
-        _lockState.Text = AppLock.IsEnabled(_settings) ? "🔒 Khóa app: ĐANG BẬT" : "🔓 Khóa app: đang tắt";
+    private void RefreshLockState()
+    {
+        bool on = AppLock.IsEnabled(_settings);
+        _lockState.Text = on ? "🔒 Khóa app: ĐANG BẬT" : "🔓 Khóa app: đang tắt (chưa có mật khẩu)";
+        _setPw.Text = on ? "Đổi mật khẩu…" : "Đặt mật khẩu…";
+        _offPw.Visible = on;                 // chưa có mật khẩu thì không có gì để tắt
+        _lockMinutes.Enabled = on;           // tự khóa chỉ có nghĩa khi đã có mật khẩu
+        _lockHintMin.Text = on ? "phút không thao tác (0 = tắt)" : "phút (cần đặt mật khẩu trước)";
+    }
 
     private void SetPassword()
     {
