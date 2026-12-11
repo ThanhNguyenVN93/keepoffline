@@ -7,14 +7,31 @@ namespace KeepOffline.Services;
 
 internal static class OfflinePageBuilder
 {
-    private static readonly Regex Transparent = new(@"rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|^transparent$", RegexOptions.IgnoreCase);
+    // Trả về false cho màu mặc định (trong suốt / trắng / nền tối mặc định của Keep) để thẻ theo giao diện sáng-tối của trang.
+    private static bool TryParseCustomColor(string css, out int r, out int g, out int b)
+    {
+        r = g = b = 0;
+        var m = Regex.Match(css, @"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?");
+        if (!m.Success) return false;
+        r = int.Parse(m.Groups[1].Value); g = int.Parse(m.Groups[2].Value); b = int.Parse(m.Groups[3].Value);
+        if (m.Groups[4].Success && double.Parse(m.Groups[4].Value, System.Globalization.CultureInfo.InvariantCulture) == 0) return false;
+        if (r == 255 && g == 255 && b == 255) return false;
+        if (r == 32 && g == 33 && b == 36) return false;
+        return true;
+    }
 
     private static string RenderCard(NoteItem note)
     {
         string color = (note.Color ?? string.Empty).Trim();
-        bool hasColor = color.Length > 0 && !Transparent.IsMatch(color) && !Regex.IsMatch(color, @"^(#fff(fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))$", RegexOptions.IgnoreCase);
-        string style = hasColor ? $" style=\"background:{WebUtility.HtmlEncode(color)}\"" : string.Empty;
-        string cls = hasColor ? "card colored" : "card";
+        string style = string.Empty;
+        string cls = "card";
+        if (TryParseCustomColor(color, out int r, out int g, out int b))
+        {
+            double lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+            string fg = lum > 0.55 ? "#202124" : "#e8eaed";
+            style = $" style=\"background:rgb({r},{g},{b});color:{fg}\"";
+            cls = "card colored";
+        }
 
         string title = WebUtility.HtmlEncode(note.Title);
         string titleHtml = string.IsNullOrWhiteSpace(note.Title) ? string.Empty : $"<h3>{title}</h3>";
@@ -103,7 +120,7 @@ internal static class OfflinePageBuilder
                 .section { margin:24px 4px 12px; font-size:11px; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); font-weight:600; }
                 .grid { column-width:240px; column-gap:16px; }
                 .card { break-inside:avoid; display:inline-block; width:100%; margin:0 0 16px; padding:14px 16px 10px; border-radius:12px; border:1px solid var(--line); background:var(--surface); box-shadow:none; transition:box-shadow .15s, transform .15s; }
-                .card.colored { color:#202124; border-color:rgba(0,0,0,.08); }
+                .card.colored { border-color:rgba(128,128,128,.25); }
                 .card:hover { box-shadow:var(--shadow); transform:translateY(-1px); }
                 .card h3 { margin:0 0 8px; font-size:15px; font-weight:600; line-height:1.35; word-break:break-word; }
                 .text { font-size:13.5px; line-height:1.55; word-break:break-word; }

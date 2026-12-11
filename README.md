@@ -38,7 +38,10 @@
 
 - Thiết kế lại giao diện: header WinForms tự vẽ + trang Offline mới (dark mode, thẻ bo góc, trạng thái rỗng/không có kết quả).
 
-## Việc cần làm tiếp (khi chạy thử thực tế)
+- Đã chạy thật và kiểm chứng DOM Keep: selector cũ `[role="listitem"]` không khớp (0 kết quả). Script mới dùng `.IZ65Hb-n0tgWb.IZ65Hb-WsjYwc-nUpftc` (thẻ ghi chú), `[aria-label="Title"]` (tiêu đề), `.IZ65Hb-vIzZGf-bVEB4e-qJTHM` (nội dung), `[aria-label="Unpin"]` (ghim), tự cuộn để tải hết ghi chú, ID ổn định theo hash. Đã lưu thành công 3/3 ghi chú, nhận đúng trạng thái ghim.
+- Sửa lỗi lưu: `ExecuteScriptAsync` không chờ Promise → chạy script nền rồi thăm dò `window.__keepSnap`.
 
-- Chạy `KeepOffline.exe`, đăng nhập Google Keep và kiểm tra thực tế selector `[role="listitem"]` trong `MainForm.SnapshotNotesAsync()` xem đã lấy đủ tiêu đề, nội dung, checklist, nhãn và trạng thái ghim từ DOM của `keep.google.com` hay chưa.
+## Việc cần làm tiếp
+
+- Checklist và nhãn: selector hiện là đoán (`[role="checkbox"]`/`[aria-checked]`, `.IZ65Hb-jfdpUb label`) vì tài khoản test chưa có ghi chú checklist/nhãn/màu — cần kiểm chứng khi có dữ liệu. Lưu ý class Keep (`IZ65Hb-...`) bị Google đổi định kỳ.
 - Bổ sung (nếu cần): System Tray, tự động đồng bộ định kỳ theo timer, và nút xuất/sao lưu thủ công.
