@@ -40,7 +40,7 @@ public sealed class MainForm : Form
         BackColor = Surface;
 
         _btnSnapshot.Click += async (_, _) => await SnapshotNotesAsync();
-        _btnOffline.Click += (_, _) => ShowOfflineView();
+        _btnOffline.Click += (_, _) => { if (_isOfflineView) LoadKeepOnline(); else ShowOfflineView(); };
         _btnReconnect.Click += (_, _) => LoadKeepOnline();
 
         BuildHeader();
@@ -145,6 +145,7 @@ public sealed class MainForm : Form
         }
 
         _isOfflineView = false;
+        _btnOffline.Text = "Bản Offline";
         SetStatus("Đang tải Google Keep...", StatusKind.Info);
         _webView.CoreWebView2.Navigate(KeepUrl);
     }
@@ -157,6 +158,7 @@ public sealed class MainForm : Form
         }
 
         _isOfflineView = true;
+        _btnOffline.Text = "Về Online";
         var snapshot = NoteCryptoStorage.LoadDecrypted();
         string html = OfflinePageBuilder.BuildHtml(snapshot);
         _webView.CoreWebView2.NavigateToString(html);
@@ -165,7 +167,9 @@ public sealed class MainForm : Form
 
     private async void CoreWebView2_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
-        if (_isOfflineView)
+        // Trang Offline được nạp bằng NavigateToString (data:) — bỏ qua sự kiện của nó
+        string src = _webView.CoreWebView2.Source ?? string.Empty;
+        if (src.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
