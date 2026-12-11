@@ -221,3 +221,24 @@ internal static class Dwm
         if (f.IsHandleCreated) Apply(); else f.HandleCreated += (_, _) => Apply();
     }
 }
+
+internal sealed class LogoBadge : Control
+{
+    public LogoBadge()
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+        BackColor = Color.Transparent;
+        Size = new Size(28, 28);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var br = new SolidBrush(Color.FromArgb(251, 188, 4));
+        using var path = Gfx.RoundedRect(new Rectangle(0, 0, 27, 27), 8);
+        e.Graphics.FillPath(br, path);
+        using var f = new Font("Segoe UI Semibold", 12f);
+        using var ink = new SolidBrush(Color.FromArgb(32, 33, 36));
+        e.Graphics.DrawString("K", f, ink, new RectangleF(0, 0, 28, 28), new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+    }
+}

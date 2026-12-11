@@ -5,18 +5,20 @@ namespace KeepOffline.UI;
 
 internal sealed class PromptForm : Form
 {
-    private readonly TextBox _input = new() { Dock = DockStyle.Top, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 10.5f) };
+    private readonly TextBox _input = new() { Width = 340, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 10.5f), Margin = new Padding(0, 6, 0, 0) };
 
     private PromptForm(string title, string label, string initial)
     {
-        DialogKit.Setup(this, title, 420, 170);
+        DialogKit.Setup(this, title, 420, 260);
         DialogKit.AddFooter(this, "OK");
+        DialogKit.AddHeader(this, title);
 
-        var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(24, 20, 24, 0), BackColor = Color.White };
+        var body = DialogKit.Body();
+        var card = DialogKit.Card("Thông tin", 372);
+        card.Controls.Add(new Label { Text = label, AutoSize = true, MaximumSize = new Size(340, 0) });
         _input.Text = initial;
-        body.Controls.Add(_input);
-        body.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
-        body.Controls.Add(new Label { Text = label, Dock = DockStyle.Top, AutoSize = false, Height = 22 });
+        card.Controls.Add(_input);
+        body.Controls.Add(card);
         Controls.Add(body);
         body.BringToFront();
         Shown += (_, _) => { _input.Focus(); _input.SelectAll(); };
