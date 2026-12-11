@@ -24,6 +24,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _startWithWin = new() { Text = "Khởi động cùng Windows (ẩn dưới khay hệ thống)", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
     private readonly TextBox _backupDir = new() { Width = 250, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
     private readonly NumericUpDown _backupHours = new() { Width = 72, Minimum = 0, Maximum = 720, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
+    private readonly FlatButton _bkPw = new FlatButton("Đặt mật khẩu sao lưu…");
     private readonly Label _backupState = new() { AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 6, 0, 0) };
     private readonly CheckBox _startOffline = new() { Text = "Mở ở chế độ Offline khi khởi động", AutoSize = true };
 
@@ -87,7 +88,7 @@ internal sealed class SettingsForm : Form
         bkRow2.Controls.Add(new Label { Text = "Sao lưu mỗi", AutoSize = true, Margin = new Padding(0, 5, 8, 0) });
         bkRow2.Controls.Add(_backupHours);
         bkRow2.Controls.Add(new Label { Text = "giờ (0 = tắt)", AutoSize = true, Margin = new Padding(0, 5, 12, 0) });
-        var bkPw = new FlatButton("Đặt mật khẩu sao lưu…") { Margin = new Padding(0) };
+        var bkPw = _bkPw; bkPw.Margin = new Padding(0);
         bkPw.Click += (_, _) => SetBackupPassword();
         bk.Controls.Add(bkRow2);
         bkPw.Margin = new Padding(0, 8, 0, 0);
@@ -145,13 +146,17 @@ internal sealed class SettingsForm : Form
         RefreshLockState();
     }
 
-    private void RefreshBackupState() =>
-        _backupState.Text = (AutoBackup.GetPassword(_settings) != null ? "🔑 Đã đặt mật khẩu sao lưu" : "⚠ Chưa đặt mật khẩu sao lưu")
+    private void RefreshBackupState()
+    {
+        bool has = AutoBackup.GetPassword(_settings) != null;
+        _bkPw.Text = has ? "Đổi mật khẩu sao lưu…" : "Đặt mật khẩu sao lưu…";
+        _backupState.Text = (has ? "🔑 Đã đặt mật khẩu sao lưu" : "⚠ Chưa đặt mật khẩu sao lưu")
             + (string.IsNullOrEmpty(_settings.LastBackup) ? "" : " · Lần gần nhất: " + _settings.LastBackup);
+    }
 
     private void SetBackupPassword()
     {
-        string? pw = PromptForm.Ask(this, "Mật khẩu sao lưu", "Đặt mật khẩu cho các gói sao lưu (nhớ kỹ, không khôi phục được):", "", password: true);
+        string? pw = PromptForm.Ask(this, "Mật khẩu sao lưu", (AutoBackup.GetPassword(_settings) != null ? "Nhập mật khẩu sao lưu MỚI (các gói cũ vẫn mở bằng mật khẩu cũ):" : "Đặt mật khẩu cho các gói sao lưu (nhớ kỹ, không khôi phục được):"), "", password: true);
         if (string.IsNullOrEmpty(pw)) return;
         string? pw2 = PromptForm.Ask(this, "Nhập lại mật khẩu", "Nhập lại mật khẩu để xác nhận:", "", password: true);
         if (pw2 == null) return;
