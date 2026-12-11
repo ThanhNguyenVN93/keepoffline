@@ -307,9 +307,11 @@ public sealed class MainForm : Form
                     else if (File.Exists(path)) File.Delete(path);
                 }
                 ok = true;
+                Log.Info($"Đã xóa dữ liệu tài khoản {id}");
             }
-            catch
+            catch (Exception ex)
             {
+                Log.Warn($"Xóa dữ liệu tài khoản {id} lần {i + 1} lỗi: {ex.Message}");
                 await Task.Delay(700);
             }
         }
@@ -321,6 +323,7 @@ public sealed class MainForm : Form
 
     private async Task<int> PushToKeepAsync(string accountId, List<NoteItem> notes, Action<int, int> progress)
     {
+        Log.Info($"Yêu cầu đẩy {notes.Count} ghi chú lên tài khoản {accountId}");
         var target = _sessions.FirstOrDefault(x => x.Account.Id == accountId)
             ?? throw new InvalidOperationException("Không tìm thấy tài khoản.");
         await SelectAsync(target);

@@ -91,6 +91,7 @@ internal sealed class AccountSession : IDisposable
         catch (Exception ex)
         {
             _started = false;
+            Log.Error($"[{Account.Name}] Khởi tạo WebView2", ex);
             SetStatus("Lỗi khởi tạo WebView2", StatusKind.Info, "Lỗi: " + ex.Message);
             return;
         }
@@ -117,7 +118,8 @@ internal sealed class AccountSession : IDisposable
             "Xóa ghi chú này khỏi bản sao lưu offline?\n\nChỉ xóa bản lưu trên máy; nếu ghi chú còn trên Google Keep, lần đồng bộ sau sẽ lưu lại.",
             "Xóa ghi chú offline", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (ask != DialogResult.Yes) return;
-        NoteTransfer.Remove(Account.Id, new[] { id });
+        int removed = NoteTransfer.Remove(Account.Id, new[] { id });
+        Log.Info($"[{Account.Name}] Xóa {removed} ghi chú offline (từ thẻ)");
         ShowOffline();
     }
 
@@ -125,6 +127,7 @@ internal sealed class AccountSession : IDisposable
     {
         if (!IsReady) return;
         IsOffline = false;
+        Log.Info($"[{Account.Name}] Tải Google Keep online");
         SetStatus("Đang tải Google Keep...", StatusKind.Info, "Đang tải...");
         View.CoreWebView2.Navigate(KeepUrl);
     }
@@ -135,6 +138,7 @@ internal sealed class AccountSession : IDisposable
         IsOffline = true;
         var snapshot = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(Account.Id));
         View.CoreWebView2.NavigateToString(OfflinePageBuilder.BuildHtml(snapshot, Theme.Mode));
+        Log.Info($"[{Account.Name}] Hiển thị bản Offline ({snapshot.Notes.Count} ghi chú)");
         SetStatus($"Offline · {snapshot.Notes.Count} ghi chú", StatusKind.Offline, $"Offline · {snapshot.Notes.Count} ghi chú");
     }
 
@@ -216,11 +220,13 @@ internal sealed class AccountSession : IDisposable
                     LastSyncedUtc = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                     Notes = notes
                 }, notesPath);
+                Log.Info($"[{Account.Name}] Snapshot: lưu {notes.Count} ghi chú");
                 SetStatus($"Online · Đã lưu {notes.Count} ghi chú", StatusKind.Online, $"Online · {notes.Count} ghi chú");
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Log.Warn($"[{Account.Name}] Snapshot lỗi: {ex.Message}");
             // Giữ nguyên trạng thái nếu trang chưa render xong
         }
         finally
@@ -249,8 +255,10 @@ internal sealed class AccountSession : IDisposable
             }
             if (!ready) await Task.Delay(500);
         }
+        if (!ready) Log.Error($"[{Account.Name}] Đẩy Keep: trang chưa sẵn sàng");
         if (!ready) throw new InvalidOperationException("Chưa mở được trang Google Keep (kiểm tra đăng nhập/mạng).");
 
+        Log.Info($"[{Account.Name}] Bắt đầu đẩy {notes.Count} ghi chú lên Keep");
         int done = 0;
         foreach (var note in notes)
         {
@@ -287,6 +295,7 @@ internal sealed class AccountSession : IDisposable
             done++;
         }
         progress?.Invoke(done, notes.Count);
+        Log.Info($"[{Account.Name}] Đẩy xong {done}/{notes.Count} ghi chú");
         return done;
     }
 

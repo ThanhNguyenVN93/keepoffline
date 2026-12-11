@@ -239,6 +239,7 @@ internal sealed class TransferForm : Form
             return;
         }
         var (added, skipped) = NoteTransfer.Merge(dst.Id, notes, src.Name);
+        Log.Info($"Chép {added} ghi chú (bỏ qua {skipped}) từ \"{src.Name}\" sang \"{dst.Name}\"");
         LoadPane(to);
         ShowMessage($"Đã chép {added} ghi chú vào bản sao lưu của \"{dst.Name}\"" + (skipped > 0 ? $", bỏ qua {skipped} ghi chú đã có." : ".") +
                     " Để đưa lên Google Keep: mở bản Offline của tài khoản đích → Copy → dán vào Keep.");
@@ -258,6 +259,7 @@ internal sealed class TransferForm : Form
             "Xóa ghi chú offline", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (ask != DialogResult.Yes) return;
         int n = NoteTransfer.Remove(acc.Id, notes.Select(x => x.Id));
+        Log.Info($"Xóa {n} ghi chú offline của \"{acc.Name}\" (cửa sổ Xuất/Nhập)");
         foreach (var p in new[] { _left, _right }) if (p.Account?.Id == acc.Id) LoadPane(p);
         ShowMessage($"Đã xóa {n} ghi chú khỏi bản sao lưu của \"{acc.Name}\".");
     }
@@ -285,6 +287,7 @@ internal sealed class TransferForm : Form
         }
         catch (Exception ex)
         {
+            Log.Error("Đẩy lên Keep thất bại", ex);
             ShowMessage("Không đẩy được: " + ex.Message);
         }
         finally
@@ -324,6 +327,7 @@ internal sealed class TransferForm : Form
         try
         {
             NotePackage.Write(dlg.FileName, pw, acc.Name, notes);
+            Log.Info($"Xuất {notes.Count} ghi chú của \"{acc.Name}\" ra gói .keepoffline");
             ShowMessage($"Đã xuất {notes.Count} ghi chú ra {Path.GetFileName(dlg.FileName)} (mã hóa bằng mật khẩu).");
         }
         catch (Exception ex)
@@ -347,6 +351,7 @@ internal sealed class TransferForm : Form
             var data = NotePackage.Read(dlg.FileName, pw);
             string from = string.IsNullOrWhiteSpace(data.SourceName) ? Path.GetFileNameWithoutExtension(dlg.FileName) : data.SourceName;
             var (added, skipped) = NoteTransfer.Merge(dst.Id, data.Notes, from);
+            Log.Info($"Nhập gói: {added} ghi chú (bỏ qua {skipped}) vào \"{dst.Name}\"");
             LoadPane(_right);
             if (_left.Account?.Id == dst.Id) LoadPane(_left);
             ShowMessage($"Đã nhập {added} ghi chú từ gói (nguồn: {from}) vào \"{dst.Name}\"" + (skipped > 0 ? $", bỏ qua {skipped} ghi chú đã có." : "."));

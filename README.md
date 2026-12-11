@@ -30,6 +30,7 @@ Giao diện 2 panel: **sidebar trái** (danh sách tài khoản, `Thêm tài kho
 - `UI/SettingsForm.cs`, `UI/PromptForm.cs`: Hộp Cài đặt và hộp nhập tên.
 - `UI/TransferForm.cs`: Cửa sổ Xuất/Nhập 2 cột (nguồn → đích) kiểu AirExplorer: chọn từng ghi chú, chép sang bản sao lưu của tài khoản khác, xuất/nhập gói `.keepoffline`.
 - Nút **Đẩy lên Keep (tự động)** trong cửa sổ Xuất/Nhập: app mô phỏng gõ vào ô "Take a note" của Keep để tạo ghi chú mới (tiêu đề + nội dung; checklist thành dòng ☐/☑; chưa đẩy màu/nhãn/ghim). Phụ thuộc giao diện Keep nên có thể hỏng khi Google đổi.
+- `Services/Log.cs`: Log mỗi lần chạy vào `%LocalAppData%\\KeepOffline\\logs\\yyyyMMdd-HHmmss-001.log`, chỉ giữ 20 file mới nhất; chỉ ghi sự kiện/số lượng, không ghi nội dung ghi chú.
 - `Services/NotePackage.cs`: Gói `.keepoffline` mã hóa bằng mật khẩu (PBKDF2 + AES-256-CBC + HMAC-SHA256), mang sang máy khác vẫn mở được.
 - `Services/NoteTransfer.cs`: Gộp ghi chú vào kho cục bộ của tài khoản đích (bỏ qua bản trùng, gắn nhãn `↘ <tài khoản nguồn>`).
 - `Services/AppPaths.cs`: Mỗi tài khoản có thư mục riêng `%LocalAppData%\KeepOffline\accounts\<id>\` chứa `profile\` (WebView2) và `notes.enc.json`. Dữ liệu cũ tự chuyển vào đây khi khởi động.
