@@ -34,6 +34,9 @@ internal sealed class AppSettings
     /// <summary>Tự khóa sau N phút không thao tác; 0 = không tự khóa.</summary>
     public int LockMinutes { get; set; } = 10;
 
+    /// <summary>Đóng cửa sổ thì thu xuống khay hệ thống (vẫn đồng bộ nền).</summary>
+    public bool MinimizeToTray { get; set; } = true;
+
     /// <summary>Mở ở chế độ Offline khi khởi động.</summary>
     public bool StartOffline { get; set; }
 

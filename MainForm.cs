@@ -41,6 +41,9 @@ public sealed class MainForm : Form
     private DateTime _lastActivity = DateTime.Now;
     private FlatButton _btnLock = null!;
     private IdleFilter? _idleFilter;
+    private NotifyIcon? _tray;
+    private bool _reallyExit;
+    private bool _trayHintShown;
 
     private sealed class IdleFilter : IMessageFilter
     {
@@ -94,6 +97,7 @@ public sealed class MainForm : Form
             }
         };
         _idleTimer.Start();
+        BuildTray();
         KeyPreview = true;
         KeyDown += async (_, e) =>
         {
@@ -144,13 +148,13 @@ public sealed class MainForm : Form
 
         var btnAdd = new FlatButton("＋  Thêm tài khoản", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         var btnSettings = new FlatButton("⚙  Cài đặt", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
-        var btnSearch = new FlatButton("🔍  Tìm trong mọi tài khoản (Ctrl+F)", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        var btnSearch = new FlatButton("🔍  Tìm trong mọi tài khoản", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         var btnTransfer = new FlatButton("⇄  Xuất / Nhập ghi chú", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         btnAdd.Click += async (_, _) => await AddAccountAsync();
         btnTransfer.Click += async (_, _) => await OpenTransferAsync();
         btnSearch.Click += async (_, _) => await OpenSearchAsync();
         btnSettings.Click += (_, _) => OpenSettings();
-        _btnLock = new FlatButton("🔒  Khóa ngay (Ctrl+L)", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        _btnLock = new FlatButton("🔒  Khóa ngay", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         _btnLock.Click += (_, _) => LockNow();
         _sideBottom.Controls.Add(_btnLock);
         _sideBottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
@@ -187,6 +191,50 @@ public sealed class MainForm : Form
         _title.ForeColor = p.Text;
         Dwm.StyleTitleBar(this, p.Sidebar, p.SidebarText, p.Dark);
         foreach (var item in _items.Values) item.Invalidate();
+    }
+
+    private void BuildTray()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Mở Keep Offline", null, (_, _) => ShowFromTray());
+        menu.Items.Add("Khóa ngay", null, (_, _) => { ShowFromTray(); LockNow(); });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Thoát hẳn", null, (_, _) => { _reallyExit = true; Close(); });
+        _tray = new NotifyIcon
+        {
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
+            Text = "Keep Offline",
+            ContextMenuStrip = menu,
+            Visible = true
+        };
+        _tray.DoubleClick += (_, _) => ShowFromTray();
+        FormClosed += (_, _) => { _tray.Visible = false; _tray.Dispose(); };
+    }
+
+    private void ShowFromTray()
+    {
+        Show();
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        Log.Info($"Đóng cửa sổ: lý do={e.CloseReason}, thoátHẳn={_reallyExit}, khay={_settings.MinimizeToTray}");
+        if (!_reallyExit && _settings.MinimizeToTray && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            LockNow();
+            Hide();
+            Log.Info("Thu xuống khay hệ thống");
+            if (!_trayHintShown && _tray != null)
+            {
+                _trayHintShown = true;
+                _tray.ShowBalloonTip(3000, "Keep Offline", "Vẫn chạy nền để đồng bộ. Chuột phải biểu tượng ở khay để thoát hẳn.", ToolTipIcon.Info);
+            }
+            return;
+        }
+        base.OnFormClosing(e);
     }
 
     private void LockNow()
@@ -240,6 +288,7 @@ public sealed class MainForm : Form
     {
         var rename = new ToolStripMenuItem("Đổi tên...");
         var folder = new ToolStripMenuItem("Mở thư mục dữ liệu tài khoản");
+        var history = new ToolStripMenuItem("Lịch sử bản sao lưu...");
         var remove = new ToolStripMenuItem("Xóa tài khoản...");
         folder.Click += (_, _) =>
         {
@@ -247,9 +296,18 @@ public sealed class MainForm : Form
             Directory.CreateDirectory(dir);
             System.Diagnostics.Process.Start("explorer.exe", dir);
         };
+        history.Click += (_, _) =>
+        {
+            var acc = _settings.Accounts.FirstOrDefault(a => a.Id == _menuAccountId);
+            if (acc == null) return;
+            using var dlg = new HistoryForm(acc);
+            dlg.ShowDialog(this);
+            foreach (var s in _sessions) s.RefreshOfflineIfShown();
+        };
         rename.Click += (_, _) => RenameAccount(_menuAccountId);
         remove.Click += (_, _) => RemoveAccount(_menuAccountId);
         _itemMenu.Items.Add(rename);
+        _itemMenu.Items.Add(history);
         _itemMenu.Items.Add(folder);
         _itemMenu.Items.Add(new ToolStripSeparator());
         _itemMenu.Items.Add(remove);

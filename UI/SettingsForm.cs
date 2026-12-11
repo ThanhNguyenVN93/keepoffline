@@ -16,12 +16,13 @@ internal sealed class SettingsForm : Form
     private readonly SegmentedControl _theme = new("Tự động", "Sáng", "Tối") { Margin = new Padding(0, 0, 0, 10) };
     private readonly NumericUpDown _lockMinutes = new() { Width = 72, Minimum = 0, Maximum = 1440, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
     private readonly Label _lockState = new() { AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
+    private readonly CheckBox _toTray = new() { Text = "Đóng cửa sổ thì thu xuống khay hệ thống (vẫn đồng bộ nền)", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
     private readonly CheckBox _startOffline = new() { Text = "Mở ở chế độ Offline khi khởi động", AutoSize = true };
 
     public SettingsForm(AppSettings settings)
     {
         _settings = settings;
-        DialogKit.Setup(this, "Cài đặt", 468, 700);
+        DialogKit.Setup(this, "Cài đặt", 468, 740);
         var (ok, _) = DialogKit.AddFooter(this);
         ok.Click += (_, _) => Apply();
         DialogKit.AddHeader(this, "Cài đặt");
@@ -46,6 +47,7 @@ internal sealed class SettingsForm : Form
 
         var offline = DialogKit.Card("Khởi động", CardWidth);
         offline.Controls.Add(_startOffline);
+        offline.Controls.Add(_toTray);
         body.Controls.Add(offline);
 
         var sec = DialogKit.Card("Bảo mật", CardWidth);
@@ -63,7 +65,7 @@ internal sealed class SettingsForm : Form
         secRow.Controls.Add(_lockMinutes);
         secRow.Controls.Add(new Label { Text = "phút không thao tác (0 = tắt)", AutoSize = true, Margin = new Padding(0, 5, 0, 0) });
         sec.Controls.Add(secRow);
-        sec.Controls.Add(DialogKit.Hint("Phím tắt Ctrl+L để khóa ngay. Quên mật khẩu thì không mở lại được app; khi đó xóa file settings.json trong thư mục dữ liệu (ghi chú vẫn còn).", CardWidth - 32));
+        sec.Controls.Add(DialogKit.Hint("Nút Khóa ngay ở thanh bên khóa app tức thì. Quên mật khẩu thì không mở lại được app; khi đó xóa file settings.json trong thư mục dữ liệu (ghi chú vẫn còn).", CardWidth - 32));
         body.Controls.Add(sec);
 
         var data = DialogKit.Card("Dữ liệu", CardWidth);
@@ -84,6 +86,7 @@ internal sealed class SettingsForm : Form
         _interval.Value = Math.Max(0, Math.Min(1440, settings.SyncIntervalMinutes));
         _theme.SelectedIndex = settings.OfflineTheme == "light" ? 1 : settings.OfflineTheme == "dark" ? 2 : 0;
         _startOffline.Checked = settings.StartOffline;
+        _toTray.Checked = settings.MinimizeToTray;
         _lockMinutes.Value = Math.Max(0, Math.Min(1440, settings.LockMinutes));
         RefreshLockState();
     }
@@ -128,6 +131,7 @@ internal sealed class SettingsForm : Form
         _settings.SyncIntervalMinutes = (int)_interval.Value;
         _settings.OfflineTheme = _theme.SelectedIndex == 1 ? "light" : _theme.SelectedIndex == 2 ? "dark" : "auto";
         _settings.StartOffline = _startOffline.Checked;
+        _settings.MinimizeToTray = _toTray.Checked;
         _settings.LockMinutes = (int)_lockMinutes.Value;
         _settings.Save();
     }

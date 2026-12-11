@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
@@ -41,6 +42,7 @@ internal static class NoteCryptoStorage
     public static void SaveEncrypted(NotesSnapshot snapshot, string path)
     {
         AppPaths.EnsureDirectories();
+        ArchiveIfChanged(path, snapshot);
         string json = Serializer.Serialize(snapshot);
         byte[] plainBytes = Encoding.UTF8.GetBytes(json);
         byte[] cipherBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
@@ -49,6 +51,38 @@ internal static class NoteCryptoStorage
         File.WriteAllBytes(tempPath, cipherBytes);
         File.Copy(tempPath, path, overwrite: true);
         File.Delete(tempPath);
+    }
+
+    private const int MaxHistory = 30;
+
+    public static string HistoryDir(string notesPath) => Path.Combine(Path.GetDirectoryName(notesPath) ?? string.Empty, "history");
+
+    /// <summary>Trước khi ghi đè, lưu bản cũ vào thư mục history nếu nội dung ghi chú thật sự thay đổi (giữ 30 bản mới nhất).</summary>
+    private static void ArchiveIfChanged(string path, NotesSnapshot next)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            var old = LoadDecrypted(path);
+            if (old.Notes.Count == 0) return;
+            if (Serializer.Serialize(old.Notes) == Serializer.Serialize(next.Notes)) return;
+
+            string dir = HistoryDir(path);
+            Directory.CreateDirectory(dir);
+            string target = Path.Combine(dir, DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".enc.json");
+            int seq = 1;
+            while (File.Exists(target)) target = Path.Combine(dir, DateTime.Now.ToString("yyyyMMdd-HHmmss") + $"-{seq++:00}.enc.json");
+            File.Copy(path, target);
+
+            foreach (var f in new DirectoryInfo(dir).GetFiles("*.enc.json").OrderByDescending(x => x.Name).Skip(MaxHistory))
+            {
+                try { f.Delete(); } catch { }
+            }
+        }
+        catch
+        {
+            // Lỗi lưu lịch sử không được chặn việc lưu chính
+        }
     }
 
     public static NotesSnapshot LoadDecrypted(string path)

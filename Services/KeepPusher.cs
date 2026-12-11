@@ -13,6 +13,13 @@ namespace KeepOffline.Services;
 /// </summary>
 internal sealed class KeepPusher
 {
+    /// <summary>Nút (theo aria-label) nằm cao nhất trên trang = nút của trình soạn đang mở (các thẻ ghi chú nằm bên dưới).</summary>
+    private static string TopButton(string label) =>
+        $"[...document.querySelectorAll('[role=button][aria-label=\"{label}\"]')].filter(e=>e.getBoundingClientRect().width>0).sort((a,b)=>a.getBoundingClientRect().y-b.getBoundingClientRect().y)[0]";
+
+    /// <summary>Ô tiêu đề của trình soạn đang mở: ô textbox nằm cao nhất (khi có chữ, Keep bỏ aria-label="Title").</summary>
+    private const string TopTextbox = "[...document.querySelectorAll('[role=textbox]')].filter(e=>e.getBoundingClientRect().width>0).sort((a,b)=>a.getBoundingClientRect().y-b.getBoundingClientRect().y)[0]";
+
     private const string Placeholder = ".IZ65Hb-vIzZGf-L9AdLc-haAclf";
     private readonly CoreWebView2 _web;
     private readonly JavaScriptSerializer _json = new() { MaxJsonLength = int.MaxValue };
@@ -103,7 +110,7 @@ internal sealed class KeepPusher
 
         if (note.IsPinned)
         {
-            await ClickAsync("[...document.querySelectorAll('[role=button][aria-label=Pin]')].filter(e=>e.getBoundingClientRect().width>0).sort((a,b)=>a.getBoundingClientRect().y-b.getBoundingClientRect().y)[0]");
+            await ClickAsync(TopButton("Pin"));
             await Task.Delay(300);
         }
 
@@ -134,13 +141,13 @@ internal sealed class KeepPusher
         return (r == 255 && g == 255 && b == 255) || (r == 32 && g == 33 && b == 36);
     }
 
-    private const string EditorBg = "(()=>{let e=[...document.querySelectorAll('[role=textbox][aria-label=Title]')].find(e=>e.getBoundingClientRect().width>0); while(e){const c=getComputedStyle(e).backgroundColor; if(c!=='rgba(0, 0, 0, 0)') return c; e=e.parentElement} return ''})()";
+    private const string EditorBg = "(()=>{let e=[...document.querySelectorAll('[role=textbox]')].filter(e=>e.getBoundingClientRect().width>0).sort((a,b)=>a.getBoundingClientRect().y-b.getBoundingClientRect().y)[0]; while(e){const c=getComputedStyle(e).backgroundColor; if(c!=='rgba(0, 0, 0, 0)') return c; e=e.parentElement} return ''})()";
 
     private async Task ApplyColorAsync(string color)
     {
         if (IsDefaultColor(color) || !TryParseRgb(color, out int tr, out int tg, out int tb)) return;
 
-        if (!await ClickAsync("[...document.querySelectorAll('[role=button][aria-label=\"Background options\"]')].find(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().y<400)")) return;
+        if (!await ClickAsync(TopButton("Background options"))) return;
         await Task.Delay(500);
 
         // 12 ô màu đầu tiên (hàng trên cùng của bảng chọn)
@@ -165,10 +172,11 @@ internal sealed class KeepPusher
             double d = Math.Pow(r - tr, 2) + Math.Pow(g - tg, 2) + Math.Pow(b - tb, 2);
             if (d < bestD) { bestD = d; best = i; }
         }
+        Log.Info("Màu: đích=" + color + ", bảng=" + string.Join("|", _swatchColors) + ", chọn=" + best);
         if (best >= 0) await ClickAsync($"{swatches}[{best}]");
         await Task.Delay(300);
         // Đóng bảng chọn bằng cách bấm vào ô tiêu đề
-        await ClickAsync("[...document.querySelectorAll('[role=textbox][aria-label=Title]')].find(e=>e.getBoundingClientRect().width>0)");
+        await ClickAsync(TopTextbox);
     }
 
     // ───────────── Nhãn ─────────────
@@ -186,11 +194,11 @@ internal sealed class KeepPusher
         if (!clicked) throw new InvalidOperationException($"Không tạo/chọn được nhãn \"{label}\".");
         await Task.Delay(600);
 
-        // Đóng menu nhãn nếu còn mở
-        if (await EvalAsync($"!!({menu})") == "true")
+        // Đóng menu nhãn nếu còn mở (Escape chỉ đóng menu; nếu đóng luôn trình soạn thì ghi chú vẫn được lưu)
+        for (int i = 0; i < 2 && await EvalAsync($"!!({menu})") == "true"; i++)
         {
-            await ClickAsync("[...document.querySelectorAll('[role=textbox][aria-label=Title]')].find(e=>e.getBoundingClientRect().width>0)");
-            await Task.Delay(300);
+            await PressKeyAsync("Escape", "Escape", 27);
+            await Task.Delay(400);
         }
     }
 
@@ -198,7 +206,7 @@ internal sealed class KeepPusher
 
     private async Task MenuItemAsync(string text)
     {
-        await RequireClickAsync("[...document.querySelectorAll('[role=button][aria-label=More]')].find(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().y<400)", "nút More");
+        await RequireClickAsync(TopButton("More"), "nút More");
         await Task.Delay(400);
         string esc = _json.Serialize(text);
         await RequireClickAsync($"[...document.querySelectorAll('[role=menuitem]')].find(e=>e.innerText&&e.innerText.trim()==={esc})", $"mục \"{text}\"");
@@ -206,8 +214,14 @@ internal sealed class KeepPusher
 
     private async Task CloseEditorAsync()
     {
-        await Task.Delay(300);
-        await EvalAsync("(()=>{const b=[...document.querySelectorAll('[role=button]')].find(e=>e.innerText&&e.innerText.trim()==='Close'&&e.getBoundingClientRect().width>0); if(b) b.click();})()");
+        const string titleVisible = "[...document.querySelectorAll('[role=button]')].some(e=>e.innerText&&e.innerText.trim()==='Close'&&e.getBoundingClientRect().width>0)";
+        for (int i = 0; i < 4; i++)
+        {
+            await Task.Delay(300);
+            if (await EvalAsync(titleVisible) != "true") return;
+            await EvalAsync("(()=>{const b=[...document.querySelectorAll('[role=button]')].find(e=>e.innerText&&e.innerText.trim()==='Close'&&e.getBoundingClientRect().width>0); if(b) b.click();})()");
+            await Task.Delay(500);
+        }
     }
 
     private static string Unquote(string raw)
@@ -243,11 +257,13 @@ internal sealed class KeepPusher
         await Task.Delay(80);
     }
 
-    private async Task PressEnterAsync()
+    private Task PressEnterAsync() => PressKeyAsync("Enter", "Enter", 13);
+
+    private async Task PressKeyAsync(string key, string code, int vk)
     {
         foreach (string type in new[] { "keyDown", "keyUp" })
         {
-            await Cdp("Input.dispatchKeyEvent", new Dictionary<string, object> { ["type"] = type, ["key"] = "Enter", ["code"] = "Enter", ["windowsVirtualKeyCode"] = 13 });
+            await Cdp("Input.dispatchKeyEvent", new Dictionary<string, object> { ["type"] = type, ["key"] = key, ["code"] = code, ["windowsVirtualKeyCode"] = vk });
         }
         await Task.Delay(80);
     }

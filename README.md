@@ -39,6 +39,14 @@ Giao diện 2 panel: **sidebar trái** (danh sách tài khoản, `Thêm tài kho
 - `Services/NoteCryptoStorage.cs`: Model `NoteItem`, `ChecklistEntry`, `NotesSnapshot` và đọc/ghi mã hóa DPAPI.
 - `Services/OfflinePageBuilder.cs`: HTML bản Offline (chỉ đọc): lưới thẻ, sáng/tối/tự động, Đã ghim/Khác, tìm kiếm (phím `/`), thu gọn ghi chú dài, copy.
 
+### Tính năng bổ sung
+- **Khóa app bằng mật khẩu** (`Services/AppLock.cs`, `UI/LockScreen.cs`): PBKDF2 + salt, tự khóa sau N phút không thao tác, nút "Khóa ngay" / `Ctrl+L`. Mật khẩu không khôi phục được (cách cuối: xóa `settings.json`, các ghi chú đã lưu vẫn còn).
+- **Đồng bộ nhanh A→B** (trong cửa sổ Xuất/Nhập): chỉ lấy ghi chú nguồn còn thiếu ở đích, lọc theo nhãn, gộp vào bản lưu rồi tự đẩy lên Keep.
+- **Đẩy lên Keep đầy đủ** (`Services/KeepPusher.cs`): tiêu đề, nội dung, checklist thật (có tick), ghim, màu nền (chọn màu gần nhất), nhãn.
+- **Tìm trong mọi tài khoản** (`UI/SearchForm.cs`, `Ctrl+F`): tìm không dấu trên tất cả bản lưu offline.
+- **Khay hệ thống**: bấm X sẽ thu xuống khay (và khóa nếu đang bật khóa); thoát hẳn bằng menu khay; tắt trong Cài đặt.
+- **Lịch sử bản sao lưu** (`UI/HistoryForm.cs`): mỗi lần lưu có thay đổi sẽ lưu bản cũ vào `accounts\<id>\history\` (giữ 30 bản), có thể khôi phục các ghi chú đang thiếu.
+
 ### Cài đặt
 Tự lưu snapshot sau khi Keep tải xong · chu kỳ tự đồng bộ (phút) · giao diện bản Offline (tự động/sáng/tối) · mở ở chế độ Offline khi khởi động · mở thư mục dữ liệu.
 
@@ -61,4 +69,4 @@ Tự lưu snapshot sau khi Keep tải xong · chu kỳ tự đồng bộ (phút)
 ## Việc cần làm tiếp
 
 - Checklist và nhãn: selector hiện là đoán (`[role="checkbox"]`/`[aria-checked]`, `.IZ65Hb-jfdpUb label`) vì tài khoản test chưa có ghi chú checklist/nhãn/màu — cần kiểm chứng khi có dữ liệu. Lưu ý class Keep (`IZ65Hb-...`) bị Google đổi định kỳ.
-- Bổ sung (nếu cần): System Tray, tự động đồng bộ định kỳ theo timer, và nút xuất/sao lưu thủ công.
+- Đẩy lên Keep phụ thuộc giao diện Keep (aria-label tiếng Anh); nếu Google đổi giao diện cần cập nhật `KeepPusher`.
