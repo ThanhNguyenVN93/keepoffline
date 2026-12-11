@@ -85,6 +85,7 @@ internal sealed class AccountSession : IDisposable
             var env = await CoreWebView2Environment.CreateAsync(browserExecutableFolder: null, userDataFolder: profile);
             await View.EnsureCoreWebView2Async(env);
             View.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
+            View.CoreWebView2.WebMessageReceived += OnWebMessage;
             ApplyColorScheme();
         }
         catch (Exception ex)
@@ -102,6 +103,22 @@ internal sealed class AccountSession : IDisposable
         {
             LoadOnline();
         }
+    }
+
+    private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        // Chỉ nhận lệnh từ trang Offline (data:), không từ trang Keep
+        if (!(View.CoreWebView2.Source ?? string.Empty).StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return;
+        string msg = e.TryGetWebMessageAsString() ?? string.Empty;
+        if (!msg.StartsWith("del:", StringComparison.Ordinal)) return;
+        string id = msg.Substring(4);
+
+        var ask = MessageBox.Show(View.FindForm(),
+            "Xóa ghi chú này khỏi bản sao lưu offline?\n\nChỉ xóa bản lưu trên máy; nếu ghi chú còn trên Google Keep, lần đồng bộ sau sẽ lưu lại.",
+            "Xóa ghi chú offline", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (ask != DialogResult.Yes) return;
+        NoteTransfer.Remove(Account.Id, new[] { id });
+        ShowOffline();
     }
 
     public void LoadOnline()

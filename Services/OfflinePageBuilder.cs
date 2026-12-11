@@ -56,12 +56,13 @@ internal static class OfflinePageBuilder
         string search = WebUtility.HtmlEncode((note.Title + " " + note.Content + " " + string.Join(" ", note.Labels) + " " + string.Join(" ", note.Checklist.Select(i => i.Text))).ToLowerInvariant());
 
         return $"""
-            <article class="{cls}"{style} data-search="{search}">
+            <article class="{cls}"{style} data-search="{search}" data-id="{WebUtility.HtmlEncode(note.Id)}">
               {titleHtml}{body}{checklistHtml}
               <button class="more" type="button" onclick="this.closest('.card').classList.toggle('open'); this.innerText = this.closest('.card').classList.contains('open') ? 'Thu gọn' : 'Xem thêm'">Xem thêm</button>
               <footer>
                 <div class="labels">{labelsHtml}</div>
                 <button class="copy-btn" type="button" onclick="copyNote(this)" title="Copy nội dung">Copy</button>
+                <button class="copy-btn del-btn" type="button" onclick="delNote(this)" title="Xóa khỏi bản offline">Xóa</button>
               </footer>
             </article>
             """;
@@ -143,6 +144,7 @@ internal static class OfflinePageBuilder
                 .label { font-size:11px; background:rgba(128,128,128,.18); padding:2px 9px; border-radius:10px; }
                 .copy-btn { border:none; background:transparent; color:inherit; border-radius:6px; padding:4px 10px; cursor:pointer; font:inherit; font-size:12px; opacity:0; transition:opacity .15s, background .15s; }
                 .card:hover .copy-btn, .copy-btn:focus { opacity:.8; }
+                .del-btn:hover { color:#e5484d; }
                 .copy-btn:hover { background:rgba(128,128,128,.2); }
                 .empty { text-align:center; color:var(--muted); margin:90px auto; }
                 .empty[hidden] { display:none; }
@@ -181,6 +183,10 @@ internal static class OfflinePageBuilder
                   });
                   const nr = document.getElementById('noresult');
                   if (nr) nr.hidden = shown !== 0;
+                }
+                function delNote(btn) {
+                  const id = btn.closest('.card').getAttribute('data-id');
+                  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('del:' + id);
                 }
                 function copyNote(btn) {
                   const card = btn.closest('.card');
