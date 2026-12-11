@@ -268,7 +268,7 @@ internal static class SelfTest
             {
                 var chk = N("c", "Việc cần làm", pinned: true); chk.Checklist.Add(new ChecklistEntry { Text = "đã xong", Checked = true }); chk.Checklist.Add(new ChecklistEntry { Text = "chưa xong" });
                 var gone = N("g", "Ghi chú đã bị xóa trên Keep", "nội dung cũ"); gone.DeletedOnKeep = true; gone.DeletedAt = "2026-12-11 19:00:00";
-                File.WriteAllText(Path.Combine(Path.GetTempPath(), "ko-offline-sample.html"), OfflinePageBuilder.BuildHtml(new NotesSnapshot { LastSyncedUtc = "2026-12-11 19:00:00", Notes = { lab, chk, N("x", "thường", "abc"), gone } }, "dark"), new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(Path.GetTempPath(), "ko-offline-sample.html"), OfflinePageBuilder.BuildHtml(new NotesSnapshot { LastSyncedUtc = "2026-12-11 19:00:00", Notes = { lab, chk, N("x", "thường", "abc"), gone, new NoteItem { Id = "m", Title = "Mật khẩu wifi", Content = "mật khẩu: Abc12345 và Việt Nam", FirstSeen = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") } } }, "dark"), new UTF8Encoding(false));
             }
             string empty = OfflinePageBuilder.BuildHtml(new NotesSnapshot());
             Check("bản rỗng dựng được", empty.Contains("Chưa có bản sao lưu"));
