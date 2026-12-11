@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.NetworkInformation;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -120,6 +121,12 @@ internal sealed class AccountSession : IDisposable
         SetStatus($"Offline · {snapshot.Notes.Count} ghi chú", StatusKind.Offline, $"Offline · {snapshot.Notes.Count} ghi chú");
     }
 
+    /// <summary>Dựng lại trang Offline nếu đang hiển thị (sau khi dữ liệu thay đổi).</summary>
+    public void RefreshOfflineIfShown()
+    {
+        if (IsOffline && IsReady) ShowOffline();
+    }
+
     public void Toggle()
     {
         if (IsOffline) LoadOnline(); else ShowOffline();
@@ -181,11 +188,17 @@ internal sealed class AccountSession : IDisposable
             var notes = _serializer.Deserialize<List<NoteItem>>(json);
             if (notes is { Count: > 0 })
             {
+                // Giữ lại các ghi chú đã chép/nhập từ tài khoản khác (trừ khi đã có bản trùng trên Keep)
+                string notesPath = AppPaths.NotesPath(Account.Id);
+                var onlineIds = new HashSet<string>(notes.Select(n => n.Id));
+                notes.AddRange(NoteCryptoStorage.LoadDecrypted(notesPath).Notes
+                    .Where(n => !string.IsNullOrEmpty(n.ImportedFrom) && !onlineIds.Contains(n.Id)));
+
                 NoteCryptoStorage.SaveEncrypted(new NotesSnapshot
                 {
                     LastSyncedUtc = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                     Notes = notes
-                }, AppPaths.NotesPath(Account.Id));
+                }, notesPath);
                 SetStatus($"Online · Đã lưu {notes.Count} ghi chú", StatusKind.Online, $"Online · {notes.Count} ghi chú");
             }
         }

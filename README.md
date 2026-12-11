@@ -28,7 +28,10 @@ Giao diện 2 panel: **sidebar trái** (danh sách tài khoản, `Thêm tài kho
 - `UI/Theme.cs`: Bảng màu sáng/tối dùng chung (cài đặt Giao diện: Tự động theo Windows / Sáng / Tối), áp dụng cho cửa sổ chính, sidebar, hộp thoại, bản Offline và `PreferredColorScheme` của WebView2.
 - `UI/Controls.cs`: `StatusPill`, `FlatButton`, `SidebarItem` (avatar chữ cái + chấm trạng thái).
 - `UI/SettingsForm.cs`, `UI/PromptForm.cs`: Hộp Cài đặt và hộp nhập tên.
-- `Services/AppPaths.cs`: Đường dẫn dữ liệu. Tài khoản đầu tiên (`default`) dùng lại `.webview_profile` và `notes.enc.json` cũ; tài khoản thêm sau dùng `.webview_profile_<id>` và `notes_<id>.enc.json`.
+- `UI/TransferForm.cs`: Cửa sổ Xuất/Nhập 2 cột (nguồn → đích) kiểu AirExplorer: chọn từng ghi chú, chép sang bản sao lưu của tài khoản khác, xuất/nhập gói `.keepoffline`.
+- `Services/NotePackage.cs`: Gói `.keepoffline` mã hóa bằng mật khẩu (PBKDF2 + AES-256-CBC + HMAC-SHA256), mang sang máy khác vẫn mở được.
+- `Services/NoteTransfer.cs`: Gộp ghi chú vào kho cục bộ của tài khoản đích (bỏ qua bản trùng, gắn nhãn `↘ <tài khoản nguồn>`).
+- `Services/AppPaths.cs`: Mỗi tài khoản có thư mục riêng `%LocalAppData%\KeepOffline\accounts\<id>\` chứa `profile\` (WebView2) và `notes.enc.json`. Dữ liệu cũ tự chuyển vào đây khi khởi động.
 - `Services/AppSettings.cs`: Cấu hình + danh sách tài khoản (`settings.json`, không chứa dữ liệu ghi chú).
 - `Services/KeepScript.cs`: Script JS trích xuất ghi chú từ DOM Keep.
 - `Services/NoteCryptoStorage.cs`: Model `NoteItem`, `ChecklistEntry`, `NotesSnapshot` và đọc/ghi mã hóa DPAPI.

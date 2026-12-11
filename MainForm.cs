@@ -12,7 +12,7 @@ namespace KeepOffline;
 
 public sealed class MainForm : Form
 {
-    private readonly AppSettings _settings = AppSettings.Load();
+    private readonly AppSettings _settings = LoadSettingsAndMigrate();
     private readonly List<AccountSession> _sessions = new();
     private readonly Dictionary<string, SidebarItem> _items = new();
     private AccountSession? _current;
@@ -22,7 +22,7 @@ public sealed class MainForm : Form
     private readonly Panel _sideTop = new() { Dock = DockStyle.Top, Height = 64 };
     private readonly Label _sideBrand = new() { Text = "Keep Offline", Left = 54, Top = 19, AutoSize = true, Font = new Font("Segoe UI Semibold", 12.5f) };
     private readonly Label _caption = new() { Text = "TÀI KHOẢN", Dock = DockStyle.Top, Height = 26, Padding = new Padding(20, 6, 0, 0), Font = new Font("Segoe UI Semibold", 8f) };
-    private readonly Panel _sideBottom = new() { Dock = DockStyle.Bottom, Height = 104, Padding = new Padding(12, 8, 12, 12) };
+    private readonly Panel _sideBottom = new() { Dock = DockStyle.Bottom, Height = 150, Padding = new Padding(12, 8, 12, 12) };
     private readonly Panel _sideSpacer = new() { Dock = DockStyle.Top, Height = 8 };
     private readonly Panel _headerDivider = new() { Dock = DockStyle.Bottom, Height = 1 };
     private readonly Panel _content = new() { Dock = DockStyle.Fill };
@@ -36,6 +36,13 @@ public sealed class MainForm : Form
     private readonly ContextMenuStrip _itemMenu = new();
     private readonly Timer _syncTimer = new();
     private string _menuAccountId = string.Empty;
+
+    private static AppSettings LoadSettingsAndMigrate()
+    {
+        var s = AppSettings.Load();
+        AppPaths.MigrateLegacy(s.Accounts.Select(a => a.Id));
+        return s;
+    }
 
     public MainForm()
     {
@@ -97,9 +104,13 @@ public sealed class MainForm : Form
 
         var btnAdd = new FlatButton("＋  Thêm tài khoản", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         var btnSettings = new FlatButton("⚙  Cài đặt", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        var btnTransfer = new FlatButton("⇄  Xuất / Nhập ghi chú", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         btnAdd.Click += async (_, _) => await AddAccountAsync();
+        btnTransfer.Click += async (_, _) => await OpenTransferAsync();
         btnSettings.Click += (_, _) => OpenSettings();
         _sideBottom.Controls.Add(btnSettings);
+        _sideBottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
+        _sideBottom.Controls.Add(btnTransfer);
         _sideBottom.Controls.Add(_sideSpacer);
         _sideBottom.Controls.Add(btnAdd);
 
@@ -164,10 +175,19 @@ public sealed class MainForm : Form
     private void BuildContextMenu()
     {
         var rename = new ToolStripMenuItem("Đổi tên...");
+        var folder = new ToolStripMenuItem("Mở thư mục dữ liệu tài khoản");
         var remove = new ToolStripMenuItem("Xóa tài khoản...");
+        folder.Click += (_, _) =>
+        {
+            string dir = AppPaths.AccountDir(_menuAccountId);
+            Directory.CreateDirectory(dir);
+            System.Diagnostics.Process.Start("explorer.exe", dir);
+        };
         rename.Click += (_, _) => RenameAccount(_menuAccountId);
         remove.Click += (_, _) => RemoveAccount(_menuAccountId);
         _itemMenu.Items.Add(rename);
+        _itemMenu.Items.Add(folder);
+        _itemMenu.Items.Add(new ToolStripSeparator());
         _itemMenu.Items.Add(remove);
     }
 
@@ -281,10 +301,11 @@ public sealed class MainForm : Form
         {
             try
             {
-                string notes = AppPaths.NotesPath(id);
-                if (File.Exists(notes)) File.Delete(notes);
-                string profile = AppPaths.ProfileDir(id);
-                if (Directory.Exists(profile)) Directory.Delete(profile, recursive: true);
+                foreach (string path in AppPaths.AllPathsOf(id))
+                {
+                    if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+                    else if (File.Exists(path)) File.Delete(path);
+                }
                 ok = true;
             }
             catch
@@ -295,6 +316,23 @@ public sealed class MainForm : Form
         if (!ok)
         {
             MessageBox.Show(this, "Đã gỡ tài khoản khỏi danh sách nhưng chưa xóa hết được thư mục dữ liệu (đang bị khóa). Bạn có thể xóa thủ công trong thư mục dữ liệu ở phần Cài đặt.", "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+    }
+
+    private async Task OpenTransferAsync()
+    {
+        using var dlg = new TransferForm(_settings.Accounts);
+        dlg.ShowDialog(this);
+        foreach (var s in _sessions) s.RefreshOfflineIfShown();
+
+        if (!string.IsNullOrEmpty(dlg.OpenAccountId))
+        {
+            var target = _sessions.FirstOrDefault(x => x.Account.Id == dlg.OpenAccountId);
+            if (target != null)
+            {
+                await SelectAsync(target);
+                if (target.IsOffline) target.LoadOnline();
+            }
         }
     }
 

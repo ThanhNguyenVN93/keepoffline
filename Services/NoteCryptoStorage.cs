@@ -16,6 +16,9 @@ internal sealed class NoteItem
     public string Color { get; set; } = "#ffffff";
     public List<string> Labels { get; set; } = new();
     public bool IsPinned { get; set; }
+
+    /// <summary>Tên tài khoản nguồn nếu ghi chú được chép/nhập từ nơi khác (rỗng = ghi chú gốc của tài khoản này).</summary>
+    public string ImportedFrom { get; set; } = string.Empty;
 }
 
 internal sealed class ChecklistEntry

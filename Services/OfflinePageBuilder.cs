@@ -51,7 +51,8 @@ internal static class OfflinePageBuilder
             checklistHtml.Append("</ul>");
         }
 
-        string labelsHtml = string.Concat(note.Labels.Select(l => $"<span class=\"label\">{WebUtility.HtmlEncode(l)}</span>"));
+        string importedHtml = string.IsNullOrEmpty(note.ImportedFrom) ? string.Empty : $"<span class=\"label imported\" title=\"Chép từ tài khoản khác\">↘ {WebUtility.HtmlEncode(note.ImportedFrom)}</span>";
+        string labelsHtml = importedHtml + string.Concat(note.Labels.Select(l => $"<span class=\"label\">{WebUtility.HtmlEncode(l)}</span>"));
         string search = WebUtility.HtmlEncode((note.Title + " " + note.Content + " " + string.Join(" ", note.Labels) + " " + string.Join(" ", note.Checklist.Select(i => i.Text))).ToLowerInvariant());
 
         return $"""
@@ -138,6 +139,7 @@ internal static class OfflinePageBuilder
                 .checklist li.done .box { background:currentColor; }
                 footer { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; min-height:26px; }
                 .labels { display:flex; flex-wrap:wrap; gap:4px; }
+                .label.imported { background:rgba(251,188,4,.28); }
                 .label { font-size:11px; background:rgba(128,128,128,.18); padding:2px 9px; border-radius:10px; }
                 .copy-btn { border:none; background:transparent; color:inherit; border-radius:6px; padding:4px 10px; cursor:pointer; font:inherit; font-size:12px; opacity:0; transition:opacity .15s, background .15s; }
                 .card:hover .copy-btn, .copy-btn:focus { opacity:.8; }
