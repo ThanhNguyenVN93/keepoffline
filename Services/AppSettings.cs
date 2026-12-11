@@ -27,6 +27,13 @@ internal sealed class AppSettings
     /// <summary>auto | light | dark</summary>
     public string OfflineTheme { get; set; } = "auto";
 
+    /// <summary>Băm mật khẩu khóa app (rỗng = không khóa).</summary>
+    public string LockSalt { get; set; } = string.Empty;
+    public string LockHash { get; set; } = string.Empty;
+
+    /// <summary>Tự khóa sau N phút không thao tác; 0 = không tự khóa.</summary>
+    public int LockMinutes { get; set; } = 10;
+
     /// <summary>Mở ở chế độ Offline khi khởi động.</summary>
     public bool StartOffline { get; set; }
 

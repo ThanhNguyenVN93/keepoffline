@@ -30,6 +30,7 @@ internal sealed class TransferForm : Form
 
     private readonly Func<string, List<NoteItem>, Action<int, int>, Task<int>> _push;
     private FlatButton _pushBtn = null!;
+    private ComboBox _labelFilter = null!;
 
     public TransferForm(List<Account> accounts, Func<string, List<NoteItem>, Action<int, int>, Task<int>> push)
     {
@@ -130,7 +131,7 @@ internal sealed class TransferForm : Form
 
     private void BuildFooter(Palette p)
     {
-        var footer = new Panel { Dock = DockStyle.Bottom, Height = 108, BackColor = p.Header };
+        var footer = new Panel { Dock = DockStyle.Bottom, Height = 152, BackColor = p.Header };
         footer.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 1, BackColor = p.Line });
 
         var msgHost = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(20, 0, 20, 0), BackColor = Color.Transparent };
@@ -159,6 +160,17 @@ internal sealed class TransferForm : Form
         var spacer = new Panel { Width = 250, Height = 1 };
         close.Anchor = AnchorStyles.Right;
         footer.Controls.Add(buttons);
+
+        var quick = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Padding = new Padding(14, 4, 14, 0), BackColor = Color.Transparent };
+        quick.Controls.Add(new Label { Text = "Đồng bộ nhanh · chỉ ghi chú có nhãn:", AutoSize = true, ForeColor = p.Muted, Margin = new Padding(6, 9, 6, 0) });
+        _labelFilter = new ComboBox { Width = 190, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = p.Input, ForeColor = p.Text, Margin = new Padding(0, 5, 10, 0) };
+        _labelFilter.Items.Add("(tất cả ghi chú)");
+        _labelFilter.SelectedIndex = 0;
+        var quickBtn = new FlatButton("⚡ Đồng bộ nhanh: nguồn → đích") { Margin = new Padding(0, 1, 0, 0) };
+        quickBtn.Click += async (_, _) => await QuickSyncAsync();
+        quick.Controls.Add(_labelFilter);
+        quick.Controls.Add(quickBtn);
+        footer.Controls.Add(quick);
         footer.Controls.Add(msgHost);
 
         var closeHost = new Panel { Dock = DockStyle.Right, Width = 120, Padding = new Padding(0, 6, 14, 0), BackColor = Color.Transparent };
@@ -191,6 +203,66 @@ internal sealed class TransferForm : Form
         }
         pane.List.EndUpdate();
         UpdateCount(pane);
+        if (pane == _left) RefreshLabelFilter();
+    }
+
+    private void RefreshLabelFilter()
+    {
+        if (_labelFilter == null) return;
+        string? keep = _labelFilter.SelectedIndex > 0 ? _labelFilter.SelectedItem as string : null;
+        _labelFilter.Items.Clear();
+        _labelFilter.Items.Add("(tất cả ghi chú)");
+        var src = _left.Account == null ? null : NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(_left.Account.Id));
+        if (src != null)
+        {
+            foreach (string l in src.Notes.SelectMany(n => n.Labels).Distinct().OrderBy(x => x)) _labelFilter.Items.Add(l);
+        }
+        int idx = keep == null ? 0 : _labelFilter.Items.IndexOf(keep);
+        _labelFilter.SelectedIndex = idx < 0 ? 0 : idx;
+    }
+
+    /// <summary>Chép mọi ghi chú (theo nhãn đã chọn) có ở nguồn mà đích chưa có, rồi đẩy lên Keep của đích.</summary>
+    private async Task QuickSyncAsync()
+    {
+        var src = _left.Account;
+        var dst = _right.Account;
+        if (src == null || dst == null) return;
+        if (src.Id == dst.Id) { ShowMessage("Nguồn và đích đang là cùng một tài khoản."); return; }
+
+        string? label = _labelFilter.SelectedIndex > 0 ? _labelFilter.SelectedItem as string : null;
+        var srcNotes = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(src.Id)).Notes;
+        var have = new HashSet<string>(NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(dst.Id)).Notes.Select(n => n.Id));
+        var missing = srcNotes.Where(n => !have.Contains(n.Id) && (label == null || n.Labels.Contains(label))).ToList();
+        if (missing.Count == 0)
+        {
+            ShowMessage($"\"{dst.Name}\" đã có đủ ghi chú của \"{src.Name}\"" + (label != null ? $" (nhãn {label})" : "") + ", không có gì mới để đồng bộ.");
+            return;
+        }
+
+        var ask = MessageBox.Show(this,
+            $"Đồng bộ {missing.Count} ghi chú mới từ \"{src.Name}\" sang \"{dst.Name}\"?\n\n• Chép vào bản sao lưu của \"{dst.Name}\"\n• Rồi tự động tạo trên Google Keep của \"{dst.Name}\" (đừng thao tác chuột/bàn phím trong lúc chạy).",
+            "Đồng bộ nhanh", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (ask != DialogResult.Yes) return;
+
+        _pushBtn.Enabled = false;
+        try
+        {
+            var (added, _) = NoteTransfer.Merge(dst.Id, missing, src.Name);
+            LoadPane(_right);
+            Log.Info($"Đồng bộ nhanh \"{src.Name}\" → \"{dst.Name}\": {added} ghi chú mới" + (label != null ? $", nhãn {label}" : ""));
+            int n = await _push(dst.Id, missing, (d, t) => ShowMessage($"Đang đẩy lên Keep… {d}/{t}"));
+            LoadPane(_right);
+            ShowMessage($"Đồng bộ nhanh xong: chép {added} ghi chú và tạo {n} ghi chú trên Keep của \"{dst.Name}\".");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Đồng bộ nhanh thất bại", ex);
+            ShowMessage("Đã chép vào bản sao lưu nhưng chưa đẩy được lên Keep: " + ex.Message);
+        }
+        finally
+        {
+            _pushBtn.Enabled = true;
+        }
     }
 
     private static string Describe(NoteItem n)

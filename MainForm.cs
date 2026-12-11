@@ -36,6 +36,23 @@ public sealed class MainForm : Form
     private readonly ContextMenuStrip _itemMenu = new();
     private readonly Timer _syncTimer = new();
     private string _menuAccountId = string.Empty;
+    private readonly LockScreen _lockScreen;
+    private readonly Timer _idleTimer = new() { Interval = 15000 };
+    private DateTime _lastActivity = DateTime.Now;
+    private FlatButton _btnLock = null!;
+    private IdleFilter? _idleFilter;
+
+    private sealed class IdleFilter : IMessageFilter
+    {
+        private readonly Action _touch;
+        public IdleFilter(Action touch) => _touch = touch;
+        public bool PreFilterMessage(ref Message m)
+        {
+            // WM_KEYDOWN, WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MOUSEWHEEL
+            if (m.Msg == 0x100 || m.Msg == 0x200 || m.Msg == 0x201 || m.Msg == 0x204 || m.Msg == 0x20A) _touch();
+            return false;
+        }
+    }
 
     private static AppSettings LoadSettingsAndMigrate()
     {
@@ -55,6 +72,7 @@ public sealed class MainForm : Form
         Theme.Apply(_settings.OfflineTheme);
 
         BuildSidebar();
+        _lockScreen = new LockScreen(_settings);
         BuildHeader();
         BuildContextMenu();
 
@@ -62,6 +80,22 @@ public sealed class MainForm : Form
         _content.Controls.Add(_header);
         Controls.Add(_content);
         Controls.Add(_sidebar);
+        Controls.Add(_lockScreen);
+        _lockScreen.Unlocked += () => { _sidebar.Visible = true; _content.Visible = true; _lastActivity = DateTime.Now; };
+        _idleFilter = new IdleFilter(() => _lastActivity = DateTime.Now);
+        Application.AddMessageFilter(_idleFilter);
+        FormClosed += (_, _) => { if (_idleFilter != null) Application.RemoveMessageFilter(_idleFilter); };
+        _idleTimer.Tick += (_, _) =>
+        {
+            if (AppLock.IsEnabled(_settings) && _settings.LockMinutes > 0 && !_lockScreen.Visible
+                && (DateTime.Now - _lastActivity).TotalMinutes >= _settings.LockMinutes)
+            {
+                LockNow();
+            }
+        };
+        _idleTimer.Start();
+        KeyPreview = true;
+        KeyDown += (_, e) => { if (e.Control && e.KeyCode == Keys.L) { e.SuppressKeyPress = true; LockNow(); } };
         Theme.Changed += ApplyTheme;
         FormClosed += (_, _) => Theme.Changed -= ApplyTheme;
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
@@ -90,6 +124,8 @@ public sealed class MainForm : Form
 
         Load += async (_, _) =>
         {
+            RefreshLockButton();
+            if (AppLock.IsEnabled(_settings)) LockNow();
             var start = _sessions.FirstOrDefault(s => s.Account.Id == _settings.LastAccountId) ?? _sessions[0];
             await SelectAsync(start);
         };
@@ -108,6 +144,10 @@ public sealed class MainForm : Form
         btnAdd.Click += async (_, _) => await AddAccountAsync();
         btnTransfer.Click += async (_, _) => await OpenTransferAsync();
         btnSettings.Click += (_, _) => OpenSettings();
+        _btnLock = new FlatButton("🔒  Khóa ngay (Ctrl+L)", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        _btnLock.Click += (_, _) => LockNow();
+        _sideBottom.Controls.Add(_btnLock);
+        _sideBottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
         _sideBottom.Controls.Add(btnSettings);
         _sideBottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8 });
         _sideBottom.Controls.Add(btnTransfer);
@@ -139,6 +179,22 @@ public sealed class MainForm : Form
         _title.ForeColor = p.Text;
         Dwm.StyleTitleBar(this, p.Sidebar, p.SidebarText, p.Dark);
         foreach (var item in _items.Values) item.Invalidate();
+    }
+
+    private void LockNow()
+    {
+        if (!AppLock.IsEnabled(_settings)) return;
+        Log.Info("Khóa app");
+        _sidebar.Visible = false;
+        _content.Visible = false;
+        _lockScreen.ShowLock();
+    }
+
+    private void RefreshLockButton()
+    {
+        bool on = AppLock.IsEnabled(_settings);
+        _btnLock.Visible = on;
+        _sideBottom.Height = on ? 196 : 150;
     }
 
     private void OnSystemPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
@@ -356,8 +412,10 @@ public sealed class MainForm : Form
         if (dlg.ShowDialog(this) == DialogResult.OK)
         {
             ApplySyncTimer();
+            RefreshLockButton();
             Theme.Apply(_settings.OfflineTheme);
         }
+        RefreshLockButton();
     }
 
     private void ApplySyncTimer()
