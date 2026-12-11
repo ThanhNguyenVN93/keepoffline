@@ -195,6 +195,9 @@ public sealed partial class MainForm : Form
         foreach (var item in _items.Values) item.Invalidate();
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
     private void BuildTray()
     {
         var menu = new ContextMenuStrip();
@@ -240,6 +243,8 @@ public sealed partial class MainForm : Form
         {
             if (e.Button != MouseButtons.Right) return;
             rebuild();
+            // Không đưa cửa sổ của app lên foreground thì ContextMenuStrip hiện từ khay sẽ không tự đóng khi bấm ra ngoài
+            try { SetForegroundWindow(Handle); } catch { }
             menu.Show(Cursor.Position);
         };
         FormClosed += (_, _) => { _tray.Visible = false; _tray.Dispose(); };
