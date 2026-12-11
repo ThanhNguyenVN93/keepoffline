@@ -51,6 +51,45 @@ internal sealed class KeepPusher
         return done;
     }
 
+    /// <summary>
+    /// Kiểm tra giao diện Keep còn khớp với các selector mà việc đẩy đang dùng, KHÔNG tạo ghi chú nào:
+    /// mở trình soạn trống, dò các nút rồi đóng lại. Trả về danh sách (tên, đạt?).
+    /// </summary>
+    public async Task<List<(string name, bool ok)>> SelfCheckAsync()
+    {
+        var result = new List<(string, bool)>();
+        async Task<bool> Has(string expr) => await EvalAsync($"!!({expr})") == "true";
+
+        try { await WaitReadyAsync(); result.Add(("Trang Keep + ô \"Take a note\"", true)); }
+        catch { result.Add(("Trang Keep + ô \"Take a note\"", false)); return result; }
+
+        try
+        {
+            await EvalAsync($"document.querySelector('{Placeholder}').click()");
+            await Task.Delay(800);
+            result.Add(("Ô tiêu đề", await Has("[...document.querySelectorAll('[role=textbox][aria-label=Title]')].find(e=>e.getBoundingClientRect().width>0)")));
+            result.Add(("Nút Pin (ghim)", await Has(TopButton("Pin"))));
+            result.Add(("Nút Background options (màu)", await Has(TopButton("Background options"))));
+            bool more = await Has(TopButton("More"));
+            result.Add(("Nút More (menu)", more));
+            if (more)
+            {
+                await ClickAsync(TopButton("More"));
+                await Task.Delay(500);
+                result.Add(("Mục \"Add label\"", await Has("[...document.querySelectorAll('[role=menuitem]')].find(e=>e.innerText.trim()==='Add label')")));
+                result.Add(("Mục \"Show checkboxes\"", await Has("[...document.querySelectorAll('[role=menuitem]')].find(e=>e.innerText.trim()==='Show checkboxes')")));
+                await PressKeyAsync("Escape", "Escape", 27);
+                await Task.Delay(300);
+            }
+            result.Add(("Nút Close", await Has("[...document.querySelectorAll('[role=button]')].find(e=>e.innerText&&e.innerText.trim()==='Close'&&e.getBoundingClientRect().width>0)")));
+        }
+        finally
+        {
+            await CloseEditorAsync();
+        }
+        return result;
+    }
+
     private async Task WaitReadyAsync()
     {
         for (int i = 0; i < 80; i++)

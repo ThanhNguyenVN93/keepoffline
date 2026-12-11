@@ -40,6 +40,27 @@ internal sealed class AppSettings
     /// <summary>Mở ở chế độ Offline khi khởi động.</summary>
     public bool StartOffline { get; set; }
 
+    /// <summary>Giữ ghi chú đã xóa/đã sửa trên Keep ở bản Offline (đánh dấu "đã xóa") thay vì xóa theo.</summary>
+    public bool KeepDeleted { get; set; } = true;
+
+    /// <summary>Hiện thông báo (bong bóng khay) khi có cảnh báo quan trọng.</summary>
+    public bool Notify { get; set; } = true;
+
+    /// <summary>Phím tắt toàn cục Ctrl+Alt+K để mở app.</summary>
+    public bool HotkeyEnabled { get; set; } = true;
+
+    /// <summary>Tự khóa app khi Windows khóa màn hình / ngủ.</summary>
+    public bool LockOnWindowsLock { get; set; } = true;
+
+    /// <summary>Khởi động cùng Windows (ẩn dưới khay).</summary>
+    public bool StartWithWindows { get; set; }
+
+    /// <summary>Sao lưu tự động: thư mục (rỗng = thư mục mặc định trong dữ liệu app), chu kỳ giờ (0 = tắt), mật khẩu gói (DPAPI, base64).</summary>
+    public string BackupDir { get; set; } = string.Empty;
+    public int BackupHours { get; set; }
+    public string BackupPasswordProtected { get; set; } = string.Empty;
+    public string LastBackup { get; set; } = string.Empty;
+
     public static AppSettings Load()
     {
         AppSettings? s = null;

@@ -230,7 +230,7 @@ internal sealed class TransferForm : Form
         if (src.Id == dst.Id) { ShowMessage("Nguồn và đích đang là cùng một tài khoản."); return; }
 
         string? label = _labelFilter.SelectedIndex > 0 ? _labelFilter.SelectedItem as string : null;
-        var srcNotes = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(src.Id)).Notes;
+        var srcNotes = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(src.Id)).Notes.Where(n => !n.DeletedOnKeep).ToList();
         var have = new HashSet<string>(NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(dst.Id)).Notes.Select(n => n.Id));
         var missing = srcNotes.Where(n => !have.Contains(n.Id) && (label == null || n.Labels.Contains(label))).ToList();
         if (missing.Count == 0)

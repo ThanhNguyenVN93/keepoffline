@@ -20,6 +20,10 @@ internal sealed class NoteItem
 
     /// <summary>Tên tài khoản nguồn nếu ghi chú được chép/nhập từ nơi khác (rỗng = ghi chú gốc của tài khoản này).</summary>
     public string ImportedFrom { get; set; } = string.Empty;
+
+    /// <summary>Ghi chú không còn trên Keep online (đã xóa hoặc đã sửa nội dung) nhưng được giữ lại ở bản Offline.</summary>
+    public bool DeletedOnKeep { get; set; }
+    public string DeletedAt { get; set; } = string.Empty;
 }
 
 internal sealed class ChecklistEntry
@@ -42,6 +46,7 @@ internal static class NoteCryptoStorage
     public static void SaveEncrypted(NotesSnapshot snapshot, string path)
     {
         AppPaths.EnsureDirectories();
+        try { Directory.CreateDirectory(Path.GetDirectoryName(path) ?? AppPaths.BaseDir); } catch { }
         ArchiveIfChanged(path, snapshot);
         string json = Serializer.Serialize(snapshot);
         byte[] plainBytes = Encoding.UTF8.GetBytes(json);

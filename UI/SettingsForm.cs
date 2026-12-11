@@ -17,12 +17,20 @@ internal sealed class SettingsForm : Form
     private readonly NumericUpDown _lockMinutes = new() { Width = 72, Minimum = 0, Maximum = 1440, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
     private readonly Label _lockState = new() { AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
     private readonly CheckBox _toTray = new() { Text = "Đóng cửa sổ thì thu xuống khay hệ thống (vẫn đồng bộ nền)", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
+    private readonly CheckBox _keepDeleted = new() { Text = "Giữ ghi chú đã xóa/sửa trên Keep ở bản Offline", AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0) };
+    private readonly CheckBox _notify = new() { Text = "Hiện thông báo khi có cảnh báo quan trọng", AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 4) };
+    private readonly CheckBox _hotkey = new() { Text = "Phím tắt toàn cục Ctrl+Alt+K mở/ẩn app", AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
+    private readonly CheckBox _lockOnWin = new() { Text = "Tự khóa app khi Windows khóa màn hình hoặc ngủ", AutoSize = true };
+    private readonly CheckBox _startWithWin = new() { Text = "Khởi động cùng Windows (ẩn dưới khay hệ thống)", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
+    private readonly TextBox _backupDir = new() { Width = 250, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
+    private readonly NumericUpDown _backupHours = new() { Width = 72, Minimum = 0, Maximum = 720, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
+    private readonly Label _backupState = new() { AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 6, 0, 0) };
     private readonly CheckBox _startOffline = new() { Text = "Mở ở chế độ Offline khi khởi động", AutoSize = true };
 
     public SettingsForm(AppSettings settings)
     {
         _settings = settings;
-        DialogKit.Setup(this, "Cài đặt", 468, 740);
+        DialogKit.Setup(this, "Cài đặt", 468, 860);
         var (ok, _) = DialogKit.AddFooter(this);
         ok.Click += (_, _) => Apply();
         DialogKit.AddHeader(this, "Cài đặt");
@@ -48,7 +56,45 @@ internal sealed class SettingsForm : Form
         var offline = DialogKit.Card("Khởi động", CardWidth);
         offline.Controls.Add(_startOffline);
         offline.Controls.Add(_toTray);
+        offline.Controls.Add(_startWithWin);
         body.Controls.Add(offline);
+
+        var keep = DialogKit.Card("Ghi chú đã xóa trên Keep", CardWidth);
+        keep.Controls.Add(_keepDeleted);
+        keep.Controls.Add(DialogKit.Hint("Bật: ghi chú biến mất khỏi Keep vẫn nằm ở bản Offline (mục \"Đã xóa\", có nút Khôi phục) tối đa 200 ghi chú. Sửa nội dung một ghi chú cũng để lại bản cũ ở đó. Tắt: bản Offline luôn y hệt Keep.", CardWidth - 32));
+        body.Controls.Add(keep);
+
+        var noti = DialogKit.Card("Thông báo & phím tắt", CardWidth);
+        noti.Controls.Add(_notify);
+        noti.Controls.Add(_hotkey);
+        noti.Controls.Add(_lockOnWin);
+        noti.Controls.Add(DialogKit.Hint("Cảnh báo gồm: snapshot bị chặn do sụt giảm, sao lưu/đẩy lên Keep lỗi. Nếu Ctrl+Alt+K đã bị app khác dùng thì app tự chuyển sang Ctrl+Alt+Shift+K.", CardWidth - 32));
+        body.Controls.Add(noti);
+
+        var bk = DialogKit.Card("Sao lưu tự động", CardWidth);
+        var bkRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0), BackColor = Color.Transparent };
+        var pick = new FlatButton("Chọn…") { Margin = new Padding(0) };
+        pick.Click += (_, _) =>
+        {
+            using var fb = new FolderBrowserDialog { Description = "Chọn thư mục lưu bản sao lưu (OneDrive, USB...)", SelectedPath = _backupDir.Text };
+            if (fb.ShowDialog(this) == DialogResult.OK) _backupDir.Text = fb.SelectedPath;
+        };
+        bkRow.Controls.Add(_backupDir);
+        bkRow.Controls.Add(pick);
+        bk.Controls.Add(new Label { Text = "Thư mục (để trống = thư mục mặc định trong dữ liệu app):", AutoSize = true, Margin = new Padding(0, 0, 0, 4) });
+        bk.Controls.Add(bkRow);
+        var bkRow2 = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0, 8, 0, 0), BackColor = Color.Transparent };
+        bkRow2.Controls.Add(new Label { Text = "Sao lưu mỗi", AutoSize = true, Margin = new Padding(0, 5, 8, 0) });
+        bkRow2.Controls.Add(_backupHours);
+        bkRow2.Controls.Add(new Label { Text = "giờ (0 = tắt)", AutoSize = true, Margin = new Padding(0, 5, 12, 0) });
+        var bkPw = new FlatButton("Đặt mật khẩu sao lưu…") { Margin = new Padding(0) };
+        bkPw.Click += (_, _) => SetBackupPassword();
+        bk.Controls.Add(bkRow2);
+        bkPw.Margin = new Padding(0, 8, 0, 0);
+        bk.Controls.Add(bkPw);
+        bk.Controls.Add(_backupState);
+        bk.Controls.Add(DialogKit.Hint("Mỗi tài khoản một gói .keepoffline (mã hóa bằng mật khẩu này, mở được ở máy khác), giữ 10 bản gần nhất. Thư mục chọn bị lỗi thì tự dùng thư mục mặc định; chưa đặt mật khẩu thì lưu bản DPAPI (chỉ mở được ở Windows này).", CardWidth - 32));
+        body.Controls.Add(bk);
 
         var sec = DialogKit.Card("Bảo mật", CardWidth);
         sec.Controls.Add(_lockState);
@@ -87,8 +133,32 @@ internal sealed class SettingsForm : Form
         _theme.SelectedIndex = settings.OfflineTheme == "light" ? 1 : settings.OfflineTheme == "dark" ? 2 : 0;
         _startOffline.Checked = settings.StartOffline;
         _toTray.Checked = settings.MinimizeToTray;
+        _keepDeleted.Checked = settings.KeepDeleted;
+        _notify.Checked = settings.Notify;
+        _hotkey.Checked = settings.HotkeyEnabled;
+        _lockOnWin.Checked = settings.LockOnWindowsLock;
+        _startWithWin.Checked = StartupManager.IsEnabled();
+        _backupDir.Text = settings.BackupDir;
+        _backupHours.Value = Math.Max(0, Math.Min(720, settings.BackupHours));
+        RefreshBackupState();
         _lockMinutes.Value = Math.Max(0, Math.Min(1440, settings.LockMinutes));
         RefreshLockState();
+    }
+
+    private void RefreshBackupState() =>
+        _backupState.Text = (AutoBackup.GetPassword(_settings) != null ? "🔑 Đã đặt mật khẩu sao lưu" : "⚠ Chưa đặt mật khẩu sao lưu")
+            + (string.IsNullOrEmpty(_settings.LastBackup) ? "" : " · Lần gần nhất: " + _settings.LastBackup);
+
+    private void SetBackupPassword()
+    {
+        string? pw = PromptForm.Ask(this, "Mật khẩu sao lưu", "Đặt mật khẩu cho các gói sao lưu (nhớ kỹ, không khôi phục được):", "", password: true);
+        if (string.IsNullOrEmpty(pw)) return;
+        string? pw2 = PromptForm.Ask(this, "Nhập lại mật khẩu", "Nhập lại mật khẩu để xác nhận:", "", password: true);
+        if (pw2 == null) return;
+        if (pw != pw2) { MessageBox.Show(this, "Hai lần nhập không khớp.", "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        AutoBackup.SetPassword(_settings, pw);
+        _settings.Save();
+        RefreshBackupState();
     }
 
     private void RefreshLockState() =>
@@ -133,6 +203,28 @@ internal sealed class SettingsForm : Form
         _settings.StartOffline = _startOffline.Checked;
         _settings.MinimizeToTray = _toTray.Checked;
         _settings.LockMinutes = (int)_lockMinutes.Value;
+        _settings.KeepDeleted = _keepDeleted.Checked;
+        _settings.Notify = _notify.Checked;
+        _settings.HotkeyEnabled = _hotkey.Checked;
+        _settings.LockOnWindowsLock = _lockOnWin.Checked;
+        _settings.BackupDir = _backupDir.Text.Trim();
+        _settings.BackupHours = (int)_backupHours.Value;
+
+        if (_startWithWin.Checked != StartupManager.IsEnabled())
+        {
+            try
+            {
+                string how = StartupManager.Set(_startWithWin.Checked);
+                Log.Info("Khởi động cùng Windows: " + (_startWithWin.Checked ? "bật qua " : "") + how);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Khởi động cùng Windows lỗi", ex);
+                MessageBox.Show(this, "Không bật được khởi động cùng Windows: " + ex.Message, "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _startWithWin.Checked = false;
+            }
+        }
+        _settings.StartWithWindows = StartupManager.IsEnabled();
         _settings.Save();
     }
 }

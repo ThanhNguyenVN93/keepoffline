@@ -8,9 +8,10 @@ internal static class AppPaths
 {
     public const string DefaultAccountId = "default";
 
-    public static string BaseDir { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "KeepOffline");
+    // KEEPOFFLINE_DATA: thư mục dữ liệu thay thế (dùng cho kiểm thử tự động, không đụng dữ liệu thật)
+    public static string BaseDir { get; } = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("KEEPOFFLINE_DATA"))
+        ? Environment.GetEnvironmentVariable("KEEPOFFLINE_DATA")!
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeepOffline");
 
     public static string SettingsFilePath { get; } = Path.Combine(BaseDir, "settings.json");
 

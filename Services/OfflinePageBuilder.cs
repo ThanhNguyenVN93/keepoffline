@@ -55,13 +55,23 @@ internal static class OfflinePageBuilder
         string labelsHtml = importedHtml + string.Concat(note.Labels.Select(l => $"<span class=\"label\">{WebUtility.HtmlEncode(l)}</span>"));
         string search = WebUtility.HtmlEncode((note.Title + " " + note.Content + " " + string.Join(" ", note.Labels) + " " + string.Join(" ", note.Checklist.Select(i => i.Text))).ToLowerInvariant());
 
+        string colorKey = cls.Contains("colored") ? $"{r},{g},{b}" : string.Empty;
+        string labelKey = WebUtility.HtmlEncode(string.Join("|", note.Labels));
+        if (note.DeletedOnKeep) cls += " deleted";
+        string deletedBadge = note.DeletedOnKeep
+            ? $"<div class=\"gone\">Đã xóa hoặc đã sửa trên Keep{(string.IsNullOrEmpty(note.DeletedAt) ? "" : " · " + WebUtility.HtmlEncode(note.DeletedAt))}</div>"
+            : string.Empty;
+        string restoreBtn = note.DeletedOnKeep
+            ? "<button class=\"copy-btn\" type=\"button\" onclick=\"restoreNote(this)\" title=\"Giữ lại như ghi chú thường ở bản Offline\">Khôi phục</button>"
+            : string.Empty;
+
         return $"""
-            <article class="{cls}"{style} data-search="{search}" data-id="{WebUtility.HtmlEncode(note.Id)}">
-              {titleHtml}{body}{checklistHtml}
+            <article class="{cls}"{style} data-search="{search}" data-id="{WebUtility.HtmlEncode(note.Id)}" data-labels="{labelKey}" data-pinned="{(note.IsPinned ? 1 : 0)}" data-color="{colorKey}" data-deleted="{(note.DeletedOnKeep ? 1 : 0)}">
+              {deletedBadge}{titleHtml}{body}{checklistHtml}
               <button class="more" type="button" onclick="this.closest('.card').classList.toggle('open'); this.innerText = this.closest('.card').classList.contains('open') ? 'Thu gọn' : 'Xem thêm'">Xem thêm</button>
               <footer>
                 <div class="labels">{labelsHtml}</div>
-                <button class="copy-btn" type="button" onclick="copyNote(this)" title="Copy nội dung">Copy</button>
+                {restoreBtn}<button class="copy-btn" type="button" onclick="copyNote(this)" title="Copy nội dung">Copy</button>
                 <button class="copy-btn del-btn" type="button" onclick="delNote(this)" title="Xóa khỏi bản offline">Xóa</button>
               </footer>
             </article>
@@ -70,8 +80,10 @@ internal static class OfflinePageBuilder
 
     public static string BuildHtml(NotesSnapshot snapshot, string theme = "auto")
     {
-        var pinned = snapshot.Notes.Where(n => n.IsPinned).ToList();
-        var others = snapshot.Notes.Where(n => !n.IsPinned).ToList();
+        var active = snapshot.Notes.Where(n => !n.DeletedOnKeep).ToList();
+        var deleted = snapshot.Notes.Where(n => n.DeletedOnKeep).ToList();
+        var pinned = active.Where(n => n.IsPinned).ToList();
+        var others = active.Where(n => !n.IsPinned).ToList();
 
         var sections = new StringBuilder();
         if (pinned.Count > 0)
@@ -88,6 +100,24 @@ internal static class OfflinePageBuilder
             sections.Append("</div>");
         }
 
+        if (deleted.Count > 0)
+        {
+            sections.Append("<h2 class=\"section\">Đã xóa / bản cũ trên Keep</h2><div class=\"grid\">");
+            deleted.ForEach(n => sections.Append(RenderCard(n)));
+            sections.Append("</div>");
+        }
+
+        // Thanh lọc: ghim, nhãn, màu, đã xóa
+        var chips = new StringBuilder();
+        chips.Append("<button class=\"chip on\" data-t=\"all\" onclick=\"setChip(this)\">Tất cả</button>");
+        if (pinned.Count > 0) chips.Append("<button class=\"chip\" data-t=\"pinned\" onclick=\"setChip(this)\">📌 Ghim</button>");
+        foreach (string l in active.SelectMany(n => n.Labels).Distinct().OrderBy(x => x))
+            chips.Append($"<button class=\"chip\" data-t=\"label\" data-v=\"{WebUtility.HtmlEncode(l)}\" onclick=\"setChip(this)\">🏷 {WebUtility.HtmlEncode(l)}</button>");
+        foreach (var grp in active.Select(n => TryParseCustomColor((n.Color ?? "").Trim(), out int cr, out int cg, out int cb) ? $"{cr},{cg},{cb}" : "").Where(x => x != "").GroupBy(x => x))
+            chips.Append($"<button class=\"chip swatch\" data-t=\"color\" data-v=\"{grp.Key}\" title=\"{grp.Count()} ghi chú\" style=\"--c:rgb({grp.Key})\" onclick=\"setChip(this)\"></button>");
+        if (deleted.Count > 0) chips.Append($"<button class=\"chip\" data-t=\"deleted\" onclick=\"setChip(this)\">🗑 Đã xóa ({deleted.Count})</button>");
+        string chipBar = chips.ToString();
+
         string emptyState = snapshot.Notes.Count == 0
             ? "<div class=\"empty\"><div class=\"empty-icon\">&#128221;</div><h2>Chưa có bản sao lưu</h2><p>Hãy kết nối mạng và mở Google Keep để đồng bộ lần đầu.</p></div>"
             : "<div class=\"empty\" id=\"noresult\" hidden><div class=\"empty-icon\">&#128269;</div><h2>Không tìm thấy ghi chú</h2><p>Thử từ khóa khác.</p></div>";
@@ -96,7 +126,7 @@ internal static class OfflinePageBuilder
             ? "Chưa đồng bộ"
             : WebUtility.HtmlEncode(snapshot.LastSyncedUtc);
         string cards = sections.ToString();
-        int total = snapshot.Notes.Count;
+        int total = active.Count;
         theme = theme == "light" || theme == "dark" ? theme : "auto";
 
         return $$"""
@@ -146,6 +176,14 @@ internal static class OfflinePageBuilder
                 .card:hover .copy-btn, .copy-btn:focus { opacity:.8; }
                 .del-btn:hover { color:#e5484d; }
                 .copy-btn:hover { background:rgba(128,128,128,.2); }
+                .chips { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 24px 0; max-width:1500px; margin:0 auto; }
+                .chip { border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:16px; padding:4px 12px; font:inherit; font-size:12.5px; cursor:pointer; }
+                .chip:hover { border-color:var(--accent); }
+                .chip.on { background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
+                .chip.swatch { width:24px; height:24px; padding:0; border-radius:50%; background:var(--c); }
+                .chip.swatch.on { outline:2px solid var(--accent); outline-offset:2px; }
+                .card.deleted { opacity:.78; border-style:dashed; }
+                .gone { font-size:11px; color:#e5484d; margin:0 0 6px; font-weight:600; }
                 .empty { text-align:center; color:var(--muted); margin:90px auto; }
                 .empty[hidden] { display:none; }
                 .empty-icon { font-size:48px; margin-bottom:8px; }
@@ -162,16 +200,37 @@ internal static class OfflinePageBuilder
                 </div>
                 <div class="meta">Đồng bộ gần nhất<br><b>{{syncedAt}}</b></div>
               </header>
+              <div class="chips">{{chipBar}}</div>
               <main>
                 {{emptyState}}
                 {{cards}}
               </main>
               <script>
+                let chipT = 'all', chipV = '';
+                function setChip(btn) {
+                  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+                  btn.classList.add('on');
+                  chipT = btn.dataset.t; chipV = btn.dataset.v || '';
+                  filterNotes(document.getElementById('q').value);
+                }
+                function chipOk(el) {
+                  const isDel = el.dataset.deleted === '1';
+                  if (chipT === 'deleted') return isDel;
+                  if (isDel) return false;
+                  if (chipT === 'pinned') return el.dataset.pinned === '1';
+                  if (chipT === 'label') return (el.dataset.labels || '').split('|').includes(chipV);
+                  if (chipT === 'color') return el.dataset.color === chipV;
+                  return true;
+                }
+                function restoreNote(btn) {
+                  const id = btn.closest('.card').getAttribute('data-id');
+                  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('restore:' + id);
+                }
                 function filterNotes(q) {
                   const term = (q || '').trim().toLowerCase();
                   let shown = 0;
                   document.querySelectorAll('.card').forEach(el => {
-                    const ok = (el.getAttribute('data-search') || '').includes(term);
+                    const ok = chipOk(el) && (el.getAttribute('data-search') || '').includes(term);
                     el.style.display = ok ? '' : 'none';
                     if (ok) shown++;
                   });
@@ -198,6 +257,7 @@ internal static class OfflinePageBuilder
                   btn.innerText = 'Đã copy ✓';
                   setTimeout(() => btn.innerText = 'Copy', 1200);
                 }
+                filterNotes('');
                 document.querySelectorAll('.card .text').forEach(t => { if (t.scrollHeight > t.clientHeight + 4) t.closest('.card').classList.add('clamp'); });
                 document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement.id !== 'q') { e.preventDefault(); document.getElementById('q').focus(); } });
               </script>

@@ -32,6 +32,10 @@ internal sealed class AccountSession : IDisposable
 
     public event Action<AccountSession>? Changed;
 
+    /// <summary>Cảnh báo quan trọng (tiêu đề, nội dung) để MainForm hiện thông báo khay.</summary>
+    public event Action<string, string>? Notice;
+    private bool _failNotified;
+
     public AccountSession(Account account, AppSettings settings)
     {
         Account = account;
@@ -82,8 +86,21 @@ internal sealed class AccountSession : IDisposable
             string profile = AppPaths.ProfileDir(Account.Id);
             AppPaths.EnsureHiddenDirectory(profile);
 
-            var env = await CoreWebView2Environment.CreateAsync(browserExecutableFolder: null, userDataFolder: profile);
-            await View.EnsureCoreWebView2Async(env);
+            // Dự phòng: khởi tạo bị hủy giữa chừng (handle cửa sổ bị tạo lại...) thì thử lại vài lần
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    var env = await CoreWebView2Environment.CreateAsync(browserExecutableFolder: null, userDataFolder: profile);
+                    await View.EnsureCoreWebView2Async(env);
+                    break;
+                }
+                catch (Exception ex) when (attempt < 3 && View.CoreWebView2 == null)
+                {
+                    Log.Warn($"[{Account.Name}] Khởi tạo WebView2 lần {attempt} lỗi ({ex.Message}), thử lại");
+                    await Task.Delay(1500);
+                }
+            }
             View.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
             View.CoreWebView2.WebMessageReceived += OnWebMessage;
             ApplyColorScheme();
@@ -111,6 +128,13 @@ internal sealed class AccountSession : IDisposable
         // Chỉ nhận lệnh từ trang Offline (data:), không từ trang Keep
         if (!IsOffline) return;
         string msg = e.TryGetWebMessageAsString() ?? string.Empty;
+        if (msg.StartsWith("restore:", StringComparison.Ordinal))
+        {
+            int n = NoteTransfer.Restore(Account.Id, msg.Substring(8));
+            Log.Info($"[{Account.Name}] Khôi phục {n} ghi chú đã xóa trên Keep (giữ lại ở bản Offline)");
+            ShowOffline();
+            return;
+        }
         if (!msg.StartsWith("del:", StringComparison.Ordinal)) return;
         string id = msg.Substring(4);
 
@@ -214,8 +238,9 @@ internal sealed class AccountSession : IDisposable
             {
                 // Giữ lại các ghi chú đã chép/nhập từ tài khoản khác (trừ khi đã có bản trùng trên Keep)
                 string notesPath = AppPaths.NotesPath(Account.Id);
-                int oldCount = NoteCryptoStorage.LoadDecrypted(notesPath).Notes.Count(n => string.IsNullOrEmpty(n.ImportedFrom));
-                if (oldCount >= 5 && notes.Count < oldCount * 0.7)
+                var oldNotes = NoteCryptoStorage.LoadDecrypted(notesPath).Notes;
+                int oldCount = SnapshotMerge.ActiveCount(oldNotes);
+                if (SnapshotMerge.IsSuspiciousDrop(oldCount, notes.Count))
                 {
                     string msg = $"Keep online chỉ đọc được {notes.Count} ghi chú, trong khi bản Offline đang có {oldCount}.";
                     Log.Warn($"[{Account.Name}] Snapshot sụt bất thường: {notes.Count}/{oldCount}");
@@ -223,26 +248,26 @@ internal sealed class AccountSession : IDisposable
                         "Keep Offline", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
                     if (!accept)
                     {
+                        if (!manual) Notice?.Invoke("Keep Offline - đã giữ bản cũ", $"{Account.Name}: Keep chỉ đọc được {notes.Count}/{oldCount} ghi chú nên không ghi đè. Mở app và bấm Lưu snapshot nếu bạn thật sự đã xóa.");
                         SetStatus("Online · Bỏ qua lưu (số ghi chú sụt bất thường)", StatusKind.Online, "Online · giữ bản cũ");
                         return;
                     }
                 }
-                var onlineIds = new HashSet<string>(notes.Select(n => n.Id));
-                notes.AddRange(NoteCryptoStorage.LoadDecrypted(notesPath).Notes
-                    .Where(n => !string.IsNullOrEmpty(n.ImportedFrom) && !onlineIds.Contains(n.Id)));
+                string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                var merged = SnapshotMerge.Apply(notes, oldNotes, _settings.KeepDeleted, now);
 
-                NoteCryptoStorage.SaveEncrypted(new NotesSnapshot
-                {
-                    LastSyncedUtc = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                    Notes = notes
-                }, notesPath);
-                Log.Info($"[{Account.Name}] Snapshot: lưu {notes.Count} ghi chú");
-                SetStatus($"Online · Đã lưu {notes.Count} ghi chú", StatusKind.Online, $"Online · {notes.Count} ghi chú");
+                NoteCryptoStorage.SaveEncrypted(new NotesSnapshot { LastSyncedUtc = now, Notes = merged }, notesPath);
+                int active = merged.Count(n => !n.DeletedOnKeep);
+                int kept = merged.Count - active;
+                Log.Info($"[{Account.Name}] Snapshot: lưu {active} ghi chú" + (kept > 0 ? $" (+{kept} đã xóa trên Keep)" : ""));
+                SetStatus($"Online · Đã lưu {active} ghi chú", StatusKind.Online, $"Online · {active} ghi chú");
+                _failNotified = false;
             }
         }
         catch (Exception ex)
         {
             Log.Warn($"[{Account.Name}] Snapshot lỗi: {ex.Message}");
+            if (manual && !_failNotified) { _failNotified = true; Notice?.Invoke("Keep Offline - lưu snapshot lỗi", $"{Account.Name}: {ex.Message}"); }
             // Giữ nguyên trạng thái nếu trang chưa render xong
         }
         finally
@@ -265,6 +290,7 @@ internal sealed class AccountSession : IDisposable
         catch (Exception ex)
         {
             Log.Error($"[{Account.Name}] Đẩy Keep lỗi", ex);
+            Notice?.Invoke("Keep Offline - đẩy lên Keep lỗi", $"{Account.Name}: {ex.Message}. Giao diện Keep có thể đã đổi; dùng \"Kiểm tra tương thích đẩy Keep\" trong menu tài khoản.");
             throw;
         }
     }

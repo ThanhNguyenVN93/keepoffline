@@ -48,6 +48,18 @@ Giao diện 2 panel: **sidebar trái** (danh sách tài khoản, `Thêm tài kho
 - **Khay hệ thống**: bấm X sẽ thu xuống khay (và khóa nếu đang bật khóa); thoát hẳn bằng menu khay; tắt trong Cài đặt.
 - **Lịch sử bản sao lưu** (`UI/HistoryForm.cs`): mỗi lần lưu có thay đổi (cách nhau ≥5 phút, trừ khi số ghi chú giảm) sẽ lưu bản cũ vào `accounts\<id>\history\` (giữ 30 bản), có thể khôi phục các ghi chú đang thiếu.
 
+### Tính năng bổ sung (đợt 2)
+- **Giữ ghi chú đã xóa/sửa trên Keep** (`Services/SnapshotMerge.cs`): ghi chú biến mất khỏi Keep được giữ ở bản Offline, đánh dấu "đã xóa" (tối đa 200). Bản Offline có chip lọc "🗑 Đã xóa (n)" và nút **Khôi phục** (giữ như ghi chú thường). Tắt được trong Cài đặt.
+- **Lọc trong bản Offline**: chip Ghim / nhãn / màu / đã xóa, kết hợp với ô tìm kiếm.
+- **Xuất file đọc được** (`Services/NoteExport.cs`): menu chuột phải tài khoản → Markdown hoặc JSON (không mã hóa, có cảnh báo; lỗi đường dẫn thì dự phòng sang Documents).
+- **Sao lưu tự động** (`Services/AutoBackup.cs`): gói `.keepoffline` mỗi N giờ ra thư mục chọn (OneDrive/USB...), giữ 10 bản. Dự phòng: thư mục lỗi → thư mục mặc định; chưa đặt mật khẩu → bản DPAPI. Tray có "Sao lưu ngay".
+- **Thông báo khay** khi snapshot bị chặn, sao lưu/đẩy Keep lỗi, phím tắt bị chiếm.
+- **Phím tắt toàn cục** Ctrl+Alt+K mở/ẩn app (bị chiếm thì Ctrl+Alt+Shift+K).
+- **Tự khóa** khi Windows khóa màn hình hoặc máy ngủ.
+- **Khởi động cùng Windows** (`Services/StartupManager.cs`): chạy với `--tray` (ẩn dưới khay); ghi khóa Run trong Registry, dự phòng shortcut thư mục Startup, tự sửa đường dẫn nếu exe bị di chuyển. App chỉ chạy một bản (bản thứ hai đánh thức bản đầu).
+- **Kiểm tra tương thích đẩy Keep**: menu chuột phải tài khoản → dò các nút Keep mà việc đẩy cần (không tạo ghi chú).
+- **Kiểm thử tự động**: `KeepOffline.exe --selftest` chạy ~45 kiểm tra trên dữ liệu tạm (không đụng dữ liệu thật), kết quả ở `%TEMP%\keepoffline-selftest.txt`, mã thoát 0 = đạt.
+
 ### Cài đặt
 Tự lưu snapshot sau khi Keep tải xong · chu kỳ tự đồng bộ (phút) · giao diện bản Offline (tự động/sáng/tối) · mở ở chế độ Offline khi khởi động · mở thư mục dữ liệu.
 

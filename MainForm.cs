@@ -10,7 +10,7 @@ using KeepOffline.UI;
 
 namespace KeepOffline;
 
-public sealed class MainForm : Form
+public sealed partial class MainForm : Form
 {
     private readonly AppSettings _settings = LoadSettingsAndMigrate();
     private readonly List<AccountSession> _sessions = new();
@@ -98,6 +98,7 @@ public sealed class MainForm : Form
         };
         _idleTimer.Start();
         BuildTray();
+        InitExtras();
         KeyPreview = true;
         KeyDown += async (_, e) =>
         {
@@ -211,6 +212,7 @@ public sealed class MainForm : Form
                 menu.Items.Add(item);
             }
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Sao lưu ngay", null, async (_, _) => { ShowFromTray(); await RunBackupAsync(manual: true); });
             menu.Items.Add("Tìm trong mọi tài khoản", null, async (_, _) => { ShowFromTray(); if (!_lockScreen.Visible) await OpenSearchAsync(); });
             if (AppLock.IsEnabled(_settings)) menu.Items.Add("Khóa ngay", null, (_, _) => { ShowFromTray(); LockNow(); });
             menu.Items.Add(new ToolStripSeparator());
@@ -236,6 +238,7 @@ public sealed class MainForm : Form
 
     private void ShowFromTray()
     {
+        if (_needCenter) { _needCenter = false; CenterToScreen(); }   // lần đầu sau khi khởi động ẩn (đang đặt ngoài màn hình)
         Show();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         Activate();
@@ -312,7 +315,11 @@ public sealed class MainForm : Form
         var rename = new ToolStripMenuItem("Đổi tên...");
         var folder = new ToolStripMenuItem("Mở thư mục dữ liệu tài khoản");
         var history = new ToolStripMenuItem("Lịch sử bản sao lưu...");
+        var export = new ToolStripMenuItem("Xuất ra file đọc được (Markdown/JSON)...");
+        var compat = new ToolStripMenuItem("Kiểm tra tương thích đẩy Keep");
         var remove = new ToolStripMenuItem("Xóa tài khoản...");
+        export.Click += (_, _) => ExportReadable(_menuAccountId);
+        compat.Click += async (_, _) => await CheckPushCompatAsync(_menuAccountId);
         folder.Click += (_, _) =>
         {
             string dir = AppPaths.AccountDir(_menuAccountId);
@@ -331,6 +338,8 @@ public sealed class MainForm : Form
         remove.Click += (_, _) => RemoveAccount(_menuAccountId);
         _itemMenu.Items.Add(rename);
         _itemMenu.Items.Add(history);
+        _itemMenu.Items.Add(export);
+        _itemMenu.Items.Add(compat);
         _itemMenu.Items.Add(folder);
         _itemMenu.Items.Add(new ToolStripSeparator());
         _itemMenu.Items.Add(remove);
@@ -342,6 +351,7 @@ public sealed class MainForm : Form
     {
         var session = new AccountSession(acc, _settings);
         session.Changed += OnSessionChanged;
+        session.Notice += ShowNotice;
         _sessions.Add(session);
         _viewHost.Controls.Add(session.View);
 
@@ -516,6 +526,7 @@ public sealed class MainForm : Form
         {
             ApplySyncTimer();
             RefreshLockButton();
+            RegisterGlobalHotkey();
             Theme.Apply(_settings.OfflineTheme);
         }
         RefreshLockButton();

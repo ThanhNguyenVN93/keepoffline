@@ -94,7 +94,17 @@ internal sealed class SearchForm : Form
     private static string Flat(NoteItem n) =>
         n.Title + "\n" + n.Content + "\n" + string.Join("\n", n.Checklist.Select(c => c.Text)) + "\n" + string.Join(" ", n.Labels);
 
-    private static string Fold(string s) => s.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD).Replace("đ", "d");
+    /// <summary>Hạ chữ thường, bỏ dấu tiếng Việt (tách ký tự rồi loại dấu kết hợp) và đ → d, để gõ không dấu vẫn tìm ra.</summary>
+    internal static string Fold(string s)
+    {
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (char c in s.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD))
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+            sb.Append(c == 'đ' ? 'd' : c);
+        }
+        return sb.ToString();
+    }
 
     private void Refresh(string q)
     {

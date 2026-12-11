@@ -45,6 +45,23 @@ internal static class NoteTransfer
         return (added, skipped);
     }
 
+    /// <summary>Gỡ dấu "đã xóa trên Keep" để ghi chú ở lại bản Offline như ghi chú thường (đánh dấu nguồn "khôi phục" để không bị dọn ở lần snapshot sau).</summary>
+    public static int Restore(string accountId, string id)
+    {
+        string path = AppPaths.NotesPath(accountId);
+        var snapshot = NoteCryptoStorage.LoadDecrypted(path);
+        int n = 0;
+        foreach (var note in snapshot.Notes.Where(x => x.Id == id && x.DeletedOnKeep))
+        {
+            note.DeletedOnKeep = false;
+            note.DeletedAt = string.Empty;
+            note.ImportedFrom = "khôi phục";
+            n++;
+        }
+        if (n > 0) NoteCryptoStorage.SaveEncrypted(snapshot, path);
+        return n;
+    }
+
     /// <summary>Xóa ghi chú khỏi bản sao lưu cục bộ (không đụng tới Google Keep online).</summary>
     public static int Remove(string accountId, IEnumerable<string> ids)
     {
