@@ -19,7 +19,7 @@ internal sealed class SettingsForm : Form
     public SettingsForm(AppSettings settings)
     {
         _settings = settings;
-        DialogKit.Setup(this, "Cài đặt", 468, 540);
+        DialogKit.Setup(this, "Cài đặt", 468, 566);
         var (ok, _) = DialogKit.AddFooter(this);
         ok.Click += (_, _) => Apply();
         DialogKit.AddHeader(this, "Cài đặt");

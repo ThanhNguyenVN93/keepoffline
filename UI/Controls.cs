@@ -71,6 +71,8 @@ internal sealed class StatusPill : Control
 
 internal sealed class FlatButton : Button
 {
+    protected override bool ShowFocusCues => false;
+
     public FlatButton(string text, bool primary = false, bool dark = false)
     {
         Text = text;
@@ -83,6 +85,7 @@ internal sealed class FlatButton : Button
         Padding = new Padding(10, 0, 10, 0);
         Margin = new Padding(6, 0, 0, 0);
         UseVisualStyleBackColor = false;
+        if (dark) TabStop = false;
         FlatAppearance.BorderSize = primary || dark ? 0 : 1;
         FlatAppearance.BorderColor = Color.FromArgb(218, 220, 224);
         if (dark)
