@@ -158,6 +158,8 @@ internal sealed class AccountSession : IDisposable
         string src = View.CoreWebView2.Source ?? string.Empty;
         // Trang Offline nạp bằng NavigateToString (data:) — bỏ qua sự kiện của nó
         if (src.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return;
+        // NavigateToString thực tế báo Source = about:blank
+        if (IsOffline && src.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) return;
 
         if (!e.IsSuccess)
         {
