@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Net.NetworkInformation;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using KeepOffline.Services;
+using KeepOffline.UI;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace KeepOffline;
+
+/// <summary>Một tài khoản Google Keep: WebView2 + hồ sơ trình duyệt riêng + file sao lưu mã hóa riêng.</summary>
+internal sealed class AccountSession : IDisposable
+{
+    private const string KeepUrl = "https://keep.google.com/";
+
+    private readonly AppSettings _settings;
+    private readonly JavaScriptSerializer _serializer = new() { MaxJsonLength = int.MaxValue };
+    private bool _started;
+    private bool _snapshotRunning;
+
+    public Account Account { get; }
+    public WebView2 View { get; } = new() { Dock = DockStyle.Fill, Visible = false };
+    public bool IsOffline { get; private set; }
+    public StatusKind Kind { get; private set; } = StatusKind.Info;
+    public string StatusText { get; private set; } = "Chưa mở";
+    public string SubText { get; private set; } = "Chưa mở";
+    public bool IsReady => View.CoreWebView2 != null;
+
+    public event Action<AccountSession>? Changed;
+
+    public AccountSession(Account account, AppSettings settings)
+    {
+        Account = account;
+        _settings = settings;
+    }
+
+    private void SetStatus(string text, StatusKind kind, string? sub = null)
+    {
+        StatusText = text;
+        Kind = kind;
+        SubText = sub ?? text;
+        Changed?.Invoke(this);
+    }
+
+    /// <summary>Khởi tạo WebView2 lần đầu (View phải đã nằm trong form và hiển thị).</summary>
+    public async Task StartAsync()
+    {
+        if (_started) return;
+        _started = true;
+
+        SetStatus("Đang khởi tạo...", StatusKind.Info, "Đang khởi tạo...");
+        try
+        {
+            AppPaths.EnsureDirectories();
+            string profile = AppPaths.ProfileDir(Account.Id);
+            AppPaths.EnsureHiddenDirectory(profile);
+
+            var env = await CoreWebView2Environment.CreateAsync(browserExecutableFolder: null, userDataFolder: profile);
+            await View.EnsureCoreWebView2Async(env);
+            View.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
+        }
+        catch (Exception ex)
+        {
+            _started = false;
+            SetStatus("Lỗi khởi tạo WebView2", StatusKind.Info, "Lỗi: " + ex.Message);
+            return;
+        }
+
+        if (_settings.StartOffline || !NetworkInterface.GetIsNetworkAvailable())
+        {
+            ShowOffline();
+        }
+        else
+        {
+            LoadOnline();
+        }
+    }
+
+    public void LoadOnline()
+    {
+        if (!IsReady) return;
+        IsOffline = false;
+        SetStatus("Đang tải Google Keep...", StatusKind.Info, "Đang tải...");
+        View.CoreWebView2.Navigate(KeepUrl);
+    }
+
+    public void ShowOffline()
+    {
+        if (!IsReady) return;
+        IsOffline = true;
+        var snapshot = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(Account.Id));
+        View.CoreWebView2.NavigateToString(OfflinePageBuilder.BuildHtml(snapshot, _settings.OfflineTheme));
+        SetStatus($"Offline · {snapshot.Notes.Count} ghi chú", StatusKind.Offline, $"Offline · {snapshot.Notes.Count} ghi chú");
+    }
+
+    public void Toggle()
+    {
+        if (IsOffline) LoadOnline(); else ShowOffline();
+    }
+
+    private async void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
+    {
+        string src = View.CoreWebView2.Source ?? string.Empty;
+        // Trang Offline nạp bằng NavigateToString (data:) — bỏ qua sự kiện của nó
+        if (src.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return;
+
+        if (!e.IsSuccess)
+        {
+            ShowOffline();
+            return;
+        }
+
+        if (src.StartsWith(KeepUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            SetStatus("Online · Google Keep", StatusKind.Online, "Online");
+            if (_settings.AutoSyncOnLoad)
+            {
+                await Task.Delay(1500);
+                await SnapshotAsync();
+            }
+        }
+        else
+        {
+            SetStatus("Vui lòng đăng nhập Google", StatusKind.Info, "Chưa đăng nhập");
+        }
+    }
+
+    public async Task SnapshotAsync()
+    {
+        if (!IsReady || IsOffline || _snapshotRunning) return;
+        string url = View.CoreWebView2.Source ?? string.Empty;
+        if (!url.StartsWith(KeepUrl, StringComparison.OrdinalIgnoreCase)) return;
+
+        _snapshotRunning = true;
+        try
+        {
+            // ExecuteScriptAsync không chờ Promise: chạy script nền rồi thăm dò kết quả
+            string script = KeepScript.ExtractNotes.TrimEnd().TrimEnd(';');
+            await View.CoreWebView2.ExecuteScriptAsync("window.__keepSnap = null; " + script + ".then(r => { window.__keepSnap = r; }).catch(() => { window.__keepSnap = '[]'; });");
+
+            string? json = null;
+            for (int i = 0; i < 60 && !IsOffline; i++)
+            {
+                await Task.Delay(500);
+                string raw = await View.CoreWebView2.ExecuteScriptAsync("window.__keepSnap");
+                if (raw != "null")
+                {
+                    json = _serializer.Deserialize<string>(raw);
+                    break;
+                }
+            }
+            if (string.IsNullOrWhiteSpace(json)) return;
+
+            var notes = _serializer.Deserialize<List<NoteItem>>(json);
+            if (notes is { Count: > 0 })
+            {
+                NoteCryptoStorage.SaveEncrypted(new NotesSnapshot
+                {
+                    LastSyncedUtc = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Notes = notes
+                }, AppPaths.NotesPath(Account.Id));
+                SetStatus($"Online · Đã lưu {notes.Count} ghi chú", StatusKind.Online, $"Online · {notes.Count} ghi chú");
+            }
+        }
+        catch
+        {
+            // Giữ nguyên trạng thái nếu trang chưa render xong
+        }
+        finally
+        {
+            _snapshotRunning = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        try { View.Dispose(); } catch { }
+    }
+}

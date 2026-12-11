@@ -66,7 +66,7 @@ internal static class OfflinePageBuilder
             """;
     }
 
-    public static string BuildHtml(NotesSnapshot snapshot)
+    public static string BuildHtml(NotesSnapshot snapshot, string theme = "auto")
     {
         var pinned = snapshot.Notes.Where(n => n.IsPinned).ToList();
         var others = snapshot.Notes.Where(n => !n.IsPinned).ToList();
@@ -95,17 +95,19 @@ internal static class OfflinePageBuilder
             : WebUtility.HtmlEncode(snapshot.LastSyncedUtc);
         string cards = sections.ToString();
         int total = snapshot.Notes.Count;
+        theme = theme == "light" || theme == "dark" ? theme : "auto";
 
         return $$"""
             <!DOCTYPE html>
-            <html lang="vi">
+            <html lang="vi" data-theme="{{theme}}">
             <head>
               <meta charset="utf-8" />
               <meta name="viewport" content="width=device-width, initial-scale=1" />
               <title>Keep Offline (Chỉ đọc)</title>
               <style>
                 :root { --bg:#f6f7f9; --surface:#fff; --ink:#202124; --muted:#5f6368; --line:#e3e5e8; --accent:#fbbc04; --accent-ink:#b06000; --accent-soft:#fef7e0; --shadow:0 1px 2px rgba(60,64,67,.12), 0 1px 3px 1px rgba(60,64,67,.08); }
-                @media (prefers-color-scheme: dark) { :root { --bg:#17181b; --surface:#232529; --ink:#e8eaed; --muted:#9aa0a6; --line:#34373c; --accent-soft:#3a2f10; --accent-ink:#fdd663; --shadow:0 1px 2px rgba(0,0,0,.5); } }
+                @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#17181b; --surface:#232529; --ink:#e8eaed; --muted:#9aa0a6; --line:#34373c; --accent-soft:#3a2f10; --accent-ink:#fdd663; --shadow:0 1px 2px rgba(0,0,0,.5); } }
+                :root[data-theme="dark"] { --bg:#17181b; --surface:#232529; --ink:#e8eaed; --muted:#9aa0a6; --line:#34373c; --accent-soft:#3a2f10; --accent-ink:#fdd663; --shadow:0 1px 2px rgba(0,0,0,.5); }
                 * { box-sizing: border-box; }
                 html { scroll-behavior: smooth; }
                 body { margin:0; font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--ink); }

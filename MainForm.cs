@@ -1,85 +1,132 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
-using System.Net.NetworkInformation;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using KeepOffline.Services;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
+using KeepOffline.UI;
 
 namespace KeepOffline;
 
 public sealed class MainForm : Form
 {
-    private const string KeepUrl = "https://keep.google.com/";
-
-    private static readonly Color Accent = Color.FromArgb(251, 188, 4);
+    private static readonly Color SidebarBg = Color.FromArgb(32, 33, 36);
     private static readonly Color Ink = Color.FromArgb(32, 33, 36);
-    private static readonly Color Muted = Color.FromArgb(95, 99, 104);
-    private static readonly Color Surface = Color.FromArgb(250, 250, 250);
+    private static readonly Color Accent = Color.FromArgb(251, 188, 4);
 
-    private readonly WebView2 _webView = new() { Dock = DockStyle.Fill };
+    private readonly AppSettings _settings = AppSettings.Load();
+    private readonly List<AccountSession> _sessions = new();
+    private readonly Dictionary<string, SidebarItem> _items = new();
+    private AccountSession? _current;
+
+    private readonly Panel _sidebar = new() { Dock = DockStyle.Left, Width = 264, BackColor = SidebarBg };
+    private readonly Panel _list = new() { Dock = DockStyle.Fill, BackColor = SidebarBg, AutoScroll = true };
+    private readonly Panel _content = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(250, 250, 250) };
+    private readonly Panel _viewHost = new() { Dock = DockStyle.Fill };
     private readonly Panel _header = new() { Dock = DockStyle.Top, Height = 56, BackColor = Color.White };
-    private readonly StatusPill _status = new();
+    private readonly Label _title = new() { AutoSize = true, Left = 20, Top = 14, Font = new Font("Segoe UI Semibold", 12.5f), ForeColor = Ink };
+    private readonly StatusPill _status = new() { Top = 15 };
     private readonly FlatButton _btnSnapshot = new("Lưu snapshot", primary: true);
-    private readonly FlatButton _btnOffline = new("Bản Offline");
-    private readonly FlatButton _btnReconnect = new("Tải lại Keep");
-    private readonly JavaScriptSerializer _serializer = new() { MaxJsonLength = int.MaxValue };
-
-    private bool _isOfflineView;
+    private readonly FlatButton _btnToggle = new("Bản Offline");
+    private readonly FlatButton _btnReload = new("Tải lại Keep");
+    private readonly ContextMenuStrip _itemMenu = new();
+    private readonly Timer _syncTimer = new();
+    private string _menuAccountId = string.Empty;
 
     public MainForm()
     {
         Text = "Keep Offline";
-        Width = 1180;
-        Height = 760;
-        MinimumSize = new Size(760, 480);
+        Width = 1240;
+        Height = 780;
+        MinimumSize = new Size(860, 520);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 9.5f);
-        BackColor = Surface;
 
-        _btnSnapshot.Click += async (_, _) => await SnapshotNotesAsync();
-        _btnOffline.Click += (_, _) => { if (_isOfflineView) LoadKeepOnline(); else ShowOfflineView(); };
-        _btnReconnect.Click += (_, _) => LoadKeepOnline();
-
+        BuildSidebar();
         BuildHeader();
+        BuildContextMenu();
 
-        Controls.Add(_webView);
-        Controls.Add(_header);
+        _content.Controls.Add(_viewHost);
+        _content.Controls.Add(_header);
+        Controls.Add(_content);
+        Controls.Add(_sidebar);
 
-        SetStatus("Đang khởi tạo...", StatusKind.Info);
-        Load += async (_, _) => await InitializeAsync();
+        _btnSnapshot.Click += async (_, _) => { if (_current != null) await _current.SnapshotAsync(); };
+        _btnToggle.Click += (_, _) => _current?.Toggle();
+        _btnReload.Click += (_, _) => _current?.LoadOnline();
+        _list.Resize += (_, _) => LayoutItems();
+
+        _syncTimer.Tick += async (_, _) =>
+        {
+            foreach (var s in _sessions.Where(x => x.IsReady && !x.IsOffline).ToList())
+            {
+                await s.SnapshotAsync();
+            }
+        };
+
+        foreach (var acc in _settings.Accounts)
+        {
+            AddSession(acc);
+        }
+        LayoutItems();
+        ApplySyncTimer();
+
+        Load += async (_, _) =>
+        {
+            var start = _sessions.FirstOrDefault(s => s.Account.Id == _settings.LastAccountId) ?? _sessions[0];
+            await SelectAsync(start);
+        };
     }
 
-    private void BuildHeader()
+    // ───────────── UI dựng sẵn ─────────────
+
+    private void BuildSidebar()
     {
-        var logo = new Panel { Left = 18, Top = 14, Width = 28, Height = 28, BackColor = Color.Transparent };
+        var top = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = SidebarBg };
+        var logo = new Panel { Left = 18, Top = 18, Width = 28, Height = 28, BackColor = Color.Transparent };
         logo.Paint += (_, e) =>
         {
             e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             using var br = new SolidBrush(Accent);
-            using var path = RoundedRect(new Rectangle(0, 0, 27, 27), 8);
+            using var path = Gfx.RoundedRect(new Rectangle(0, 0, 27, 27), 8);
             e.Graphics.FillPath(br, path);
             using var f = new Font("Segoe UI Semibold", 12f);
             using var ink = new SolidBrush(Ink);
-            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            e.Graphics.DrawString("K", f, ink, new RectangleF(0, 0, 28, 28), sf);
+            e.Graphics.DrawString("K", f, ink, new RectangleF(0, 0, 28, 28), new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
         };
+        top.Controls.Add(logo);
+        top.Controls.Add(new Label { Text = "Keep Offline", Left = 54, Top = 19, AutoSize = true, Font = new Font("Segoe UI Semibold", 12.5f), ForeColor = Color.FromArgb(232, 234, 237) });
 
-        var title = new Label
+        var caption = new Label
         {
-            Text = "Keep Offline",
-            Left = 54,
-            Top = 15,
-            AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 12.5f),
-            ForeColor = Ink
+            Text = "TÀI KHOẢN",
+            Dock = DockStyle.Top,
+            Height = 26,
+            Padding = new Padding(20, 6, 0, 0),
+            Font = new Font("Segoe UI Semibold", 8f),
+            ForeColor = Color.FromArgb(154, 160, 166),
+            BackColor = SidebarBg
         };
 
-        _status.Left = 180;
-        _status.Top = 15;
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 104, BackColor = SidebarBg, Padding = new Padding(12, 8, 12, 12) };
+        var btnAdd = new FlatButton("＋  Thêm tài khoản", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        var btnSettings = new FlatButton("⚙  Cài đặt", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
+        btnAdd.Click += async (_, _) => await AddAccountAsync();
+        btnSettings.Click += (_, _) => OpenSettings();
+        bottom.Controls.Add(btnSettings);
+        bottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8, BackColor = SidebarBg });
+        bottom.Controls.Add(btnAdd);
 
+        _sidebar.Controls.Add(_list);
+        _sidebar.Controls.Add(bottom);
+        _sidebar.Controls.Add(caption);
+        _sidebar.Controls.Add(top);
+    }
+
+    private void BuildHeader()
+    {
         var buttons = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
@@ -89,280 +136,198 @@ public sealed class MainForm : Form
             Padding = new Padding(0, 10, 12, 0),
             BackColor = Color.Transparent
         };
-        buttons.Controls.Add(_btnOffline);
-        buttons.Controls.Add(_btnReconnect);
+        buttons.Controls.Add(_btnToggle);
+        buttons.Controls.Add(_btnReload);
         buttons.Controls.Add(_btnSnapshot);
 
         var divider = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Color.FromArgb(224, 224, 224) };
-
         _header.Controls.Add(buttons);
         _header.Controls.Add(divider);
-        _header.Controls.Add(logo);
-        _header.Controls.Add(title);
+        _header.Controls.Add(_title);
         _header.Controls.Add(_status);
+        _status.Set("Chưa chọn tài khoản", StatusKind.Info);
     }
 
-    private void SetStatus(string text, StatusKind kind) => _status.Set(text, kind);
-
-    internal static System.Drawing.Drawing2D.GraphicsPath RoundedRect(Rectangle r, int radius)
+    private void BuildContextMenu()
     {
-        int d = radius * 2;
-        var p = new System.Drawing.Drawing2D.GraphicsPath();
-        p.AddArc(r.X, r.Y, d, d, 180, 90);
-        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-        p.CloseFigure();
-        return p;
+        var rename = new ToolStripMenuItem("Đổi tên...");
+        var remove = new ToolStripMenuItem("Xóa tài khoản...");
+        rename.Click += (_, _) => RenameAccount(_menuAccountId);
+        remove.Click += (_, _) => RemoveAccount(_menuAccountId);
+        _itemMenu.Items.Add(rename);
+        _itemMenu.Items.Add(remove);
     }
 
-    private async Task InitializeAsync()
+    // ───────────── Quản lý tài khoản ─────────────
+
+    private AccountSession AddSession(Account acc)
     {
-        AppPaths.EnsureDirectories();
+        var session = new AccountSession(acc, _settings);
+        session.Changed += OnSessionChanged;
+        _sessions.Add(session);
+        _viewHost.Controls.Add(session.View);
 
-        var env = await CoreWebView2Environment.CreateAsync(
-            browserExecutableFolder: null,
-            userDataFolder: AppPaths.WebViewProfileDir);
-
-        await _webView.EnsureCoreWebView2Async(env);
-        _webView.CoreWebView2.NavigationCompleted += CoreWebView2_NavigationCompleted;
-
-        if (NetworkInterface.GetIsNetworkAvailable())
+        var item = new SidebarItem(acc.Id);
+        item.SetInfo(acc.Name, session.SubText, session.Kind);
+        item.Click += async (_, _) => await SelectAsync(session);
+        item.MouseUp += (_, e) =>
         {
-            LoadKeepOnline();
-        }
-        else
-        {
-            ShowOfflineView();
-        }
-    }
-
-    private void LoadKeepOnline()
-    {
-        if (_webView.CoreWebView2 == null)
-        {
-            return;
-        }
-
-        _isOfflineView = false;
-        _btnOffline.Text = "Bản Offline";
-        SetStatus("Đang tải Google Keep...", StatusKind.Info);
-        _webView.CoreWebView2.Navigate(KeepUrl);
-    }
-
-    private void ShowOfflineView()
-    {
-        if (_webView.CoreWebView2 == null)
-        {
-            return;
-        }
-
-        _isOfflineView = true;
-        _btnOffline.Text = "Về Online";
-        var snapshot = NoteCryptoStorage.LoadDecrypted();
-        string html = OfflinePageBuilder.BuildHtml(snapshot);
-        _webView.CoreWebView2.NavigateToString(html);
-        SetStatus($"Offline · {snapshot.Notes.Count} ghi chú", StatusKind.Offline);
-    }
-
-    private async void CoreWebView2_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
-    {
-        // Trang Offline được nạp bằng NavigateToString (data:) — bỏ qua sự kiện của nó
-        string src = _webView.CoreWebView2.Source ?? string.Empty;
-        if (src.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        if (!e.IsSuccess)
-        {
-            ShowOfflineView();
-            return;
-        }
-
-        string currentUrl = _webView.CoreWebView2.Source ?? string.Empty;
-        if (currentUrl.StartsWith(KeepUrl, StringComparison.OrdinalIgnoreCase))
-        {
-            SetStatus("Online · Google Keep", StatusKind.Online);
-            await Task.Delay(1500);
-            await SnapshotNotesAsync();
-        }
-        else
-        {
-            SetStatus("Vui lòng đăng nhập Google", StatusKind.Info);
-        }
-    }
-
-    private async Task SnapshotNotesAsync()
-    {
-        if (_webView.CoreWebView2 == null || _isOfflineView)
-        {
-            return;
-        }
-
-        string currentUrl = _webView.CoreWebView2.Source ?? string.Empty;
-        if (!currentUrl.StartsWith(KeepUrl, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        // Trích xuất ghi chú từ DOM keep.google.com (selector đã kiểm chứng với bản Keep hiện tại)
-        const string script = """
-            (async () => {
-              const sleep = ms => new Promise(r => setTimeout(r, ms));
-              const seen = new Map();
-              const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-              const txt = el => (el ? (el.innerText || el.textContent || '') : '').replace(/ /g, ' ').trim();
-
-              const collect = () => {
-                const cards = document.querySelectorAll('.IZ65Hb-n0tgWb.IZ65Hb-WsjYwc-nUpftc');
-                for (const card of cards) {
-                  const inner = card.querySelector('.IZ65Hb-TBnied') || card;
-                  const title = txt(card.querySelector('[role="textbox"][aria-label="Title"]'));
-                  const box = card.querySelector('.IZ65Hb-vIzZGf-bVEB4e-qJTHM');
-                  const lines = box ? [...box.querySelectorAll('p, br')].filter(n => n.tagName === 'P' || n.parentElement.tagName !== 'P').map(n => n.tagName === 'BR' ? '' : (n.textContent || '').replace(/\u00a0/g, ' ').trimEnd()) : [];
-                  const content = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-
-                  const checklist = [];
-                  for (const cb of card.querySelectorAll('[role="checkbox"], [aria-checked]')) {
-                    const row = cb.closest('[class*="CmtXsb"], [class*="ma6Yeb"], li') || cb.parentElement;
-                    const t = txt(row.querySelector('[contenteditable], [role="textbox"]')) || txt(row);
-                    if (t) checklist.push({ Text: t, Checked: cb.getAttribute('aria-checked') === 'true' });
-                  }
-
-                  const labels = [...new Set([...card.querySelectorAll('.IZ65Hb-jfdpUb label')]
-                    .filter(l => l.offsetParent !== null).map(l => txt(l)).filter(Boolean))];
-
-                  if (!title && !content && checklist.length === 0) continue;
-                  const key = hash(title + '|' + content + '|' + checklist.map(c => c.Text).join('|'));
-                  seen.set(key, {
-                    Id: key, Title: title, Content: content, Checklist: checklist,
-                    Color: getComputedStyle(inner).backgroundColor,
-                    Labels: labels,
-                    IsPinned: !!card.querySelector('[aria-label="Unpin"]')
-                  });
-                }
-              };
-
-              // Keep có thể tải lười khi cuộn: cuộn dần cho tới khi không còn ghi chú mới
-              const scroller = document.scrollingElement;
-              const start = scroller.scrollTop;
-              collect();
-              let stable = 0;
-              for (let i = 0; i < 60 && stable < 3; i++) {
-                const before = seen.size;
-                scroller.scrollTop += Math.max(400, window.innerHeight * 0.8);
-                await sleep(350);
-                collect();
-                stable = seen.size === before ? stable + 1 : 0;
-              }
-              scroller.scrollTop = start;
-              return JSON.stringify([...seen.values()]);
-            })()
-            """;
-
-        try
-        {
-            // ExecuteScriptAsync không chờ Promise: chạy script nền rồi thăm dò kết quả
-            await _webView.CoreWebView2.ExecuteScriptAsync("window.__keepSnap = null; " + script.TrimEnd().TrimEnd(';') + ".then(r => { window.__keepSnap = r; }).catch(() => { window.__keepSnap = '[]'; });");
-
-            string? unescapedJson = null;
-            for (int i = 0; i < 60 && !_isOfflineView; i++)
+            if (e.Button == MouseButtons.Right)
             {
-                await Task.Delay(500);
-                string raw = await _webView.CoreWebView2.ExecuteScriptAsync("window.__keepSnap");
-                if (raw != "null")
-                {
-                    unescapedJson = _serializer.Deserialize<string>(raw);
-                    break;
-                }
+                _menuAccountId = acc.Id;
+                _itemMenu.Show(item, e.Location);
             }
-
-            if (string.IsNullOrWhiteSpace(unescapedJson))
-            {
-                return;
-            }
-
-            var notes = _serializer.Deserialize<System.Collections.Generic.List<NoteItem>>(unescapedJson);
-            if (notes is { Count: > 0 })
-            {
-                var snapshot = new NotesSnapshot
-                {
-                    LastSyncedUtc = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                    Notes = notes
-                };
-                NoteCryptoStorage.SaveEncrypted(snapshot);
-                SetStatus($"Online · Đã lưu {notes.Count} ghi chú", StatusKind.Online);
-            }
-        }
-        catch
-        {
-            // Giữ nguyên trạng thái UI nếu trang chưa render xong
-        }
-    }
-}
-
-internal enum StatusKind { Info, Online, Offline }
-
-internal sealed class StatusPill : Control
-{
-    private string _text = string.Empty;
-    private Color _fg = Color.FromArgb(26, 115, 232);
-    private Color _bg = Color.FromArgb(232, 240, 254);
-
-    public StatusPill()
-    {
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
-        BackColor = Color.Transparent;
-        Font = new Font("Segoe UI Semibold", 9f);
-        Height = 26;
-    }
-
-    public void Set(string text, StatusKind kind)
-    {
-        _text = text;
-        (_fg, _bg) = kind switch
-        {
-            StatusKind.Online => (Color.FromArgb(19, 115, 51), Color.FromArgb(230, 244, 234)),
-            StatusKind.Offline => (Color.FromArgb(176, 96, 0), Color.FromArgb(254, 247, 224)),
-            _ => (Color.FromArgb(26, 115, 232), Color.FromArgb(232, 240, 254))
         };
-        Width = TextRenderer.MeasureText(text, Font).Width + 34;
-        Invalidate();
+        _items[acc.Id] = item;
+        _list.Controls.Add(item);
+        LayoutItems();
+        return session;
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    private void LayoutItems()
     {
-        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        using var path = MainForm.RoundedRect(new Rectangle(0, 0, Width - 1, Height - 1), Height / 2);
-        using var bg = new SolidBrush(_bg);
-        e.Graphics.FillPath(bg, path);
-        using var dot = new SolidBrush(_fg);
-        e.Graphics.FillEllipse(dot, 11, Height / 2 - 3, 7, 7);
-        TextRenderer.DrawText(e.Graphics, _text, Font, new Rectangle(22, 0, Width - 22, Height), _fg,
-            TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
+        int y = 4;
+        int w = Math.Max(120, _list.ClientSize.Width - 16);
+        foreach (var s in _sessions)
+        {
+            var item = _items[s.Account.Id];
+            item.SetBounds(8, y, w, 56);
+            y += 60;
+        }
     }
-}
 
-internal sealed class FlatButton : Button
-{
-    public FlatButton(string text, bool primary = false)
+    private async Task SelectAsync(AccountSession session)
     {
-        Text = text;
-        FlatStyle = FlatStyle.Flat;
-        Cursor = Cursors.Hand;
-        Font = new Font("Segoe UI Semibold", 9.5f);
-        Height = 34;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Padding = new Padding(10, 0, 10, 0);
-        Margin = new Padding(6, 0, 0, 0);
-        UseVisualStyleBackColor = false;
-        FlatAppearance.BorderSize = primary ? 0 : 1;
-        FlatAppearance.BorderColor = Color.FromArgb(218, 220, 224);
-        BackColor = primary ? Color.FromArgb(251, 188, 4) : Color.White;
-        ForeColor = Color.FromArgb(32, 33, 36);
-        FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(249, 171, 0) : Color.FromArgb(241, 243, 244);
-        FlatAppearance.MouseDownBackColor = primary ? Color.FromArgb(234, 160, 0) : Color.FromArgb(232, 234, 237);
+        _current = session;
+        _settings.LastAccountId = session.Account.Id;
+        _settings.Save();
+
+        foreach (var s in _sessions)
+        {
+            s.View.Visible = s == session;
+            _items[s.Account.Id].Selected = s == session;
+        }
+        session.View.BringToFront();
+        RefreshHeader();
+        await session.StartAsync();
+    }
+
+    private async Task AddAccountAsync()
+    {
+        string? name = PromptForm.Ask(this, "Thêm tài khoản", "Tên gợi nhớ cho tài khoản (ví dụ: Cá nhân, Công việc):", $"Tài khoản {_sessions.Count + 1}");
+        if (name == null) return;
+
+        var acc = new Account { Id = AppSettings.NewAccountId(), Name = name };
+        _settings.Accounts.Add(acc);
+        _settings.Save();
+        var session = AddSession(acc);
+        await SelectAsync(session);
+    }
+
+    private void RenameAccount(string id)
+    {
+        var s = _sessions.FirstOrDefault(x => x.Account.Id == id);
+        if (s == null) return;
+        string? name = PromptForm.Ask(this, "Đổi tên tài khoản", "Tên mới:", s.Account.Name);
+        if (name == null) return;
+        s.Account.Name = name;
+        _settings.Save();
+        OnSessionChanged(s);
+    }
+
+    private async void RemoveAccount(string id)
+    {
+        var s = _sessions.FirstOrDefault(x => x.Account.Id == id);
+        if (s == null) return;
+        if (_sessions.Count == 1)
+        {
+            MessageBox.Show(this, "Cần giữ lại ít nhất một tài khoản.", "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var confirm = MessageBox.Show(this,
+            $"Xóa tài khoản \"{s.Account.Name}\"?\n\nPhiên đăng nhập và bản sao lưu ghi chú của tài khoản này sẽ bị xóa khỏi máy. Không thể hoàn tác (ghi chú trên Google Keep vẫn còn nguyên).",
+            "Xóa tài khoản", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (confirm != DialogResult.Yes) return;
+
+        bool wasCurrent = _current == s;
+        _sessions.Remove(s);
+        _settings.Accounts.RemoveAll(a => a.Id == id);
+        _settings.Save();
+        _list.Controls.Remove(_items[id]);
+        _items.Remove(id);
+        _viewHost.Controls.Remove(s.View);
+        s.Dispose();
+        LayoutItems();
+
+        if (wasCurrent) await SelectAsync(_sessions[0]);
+
+        // Xóa dữ liệu (tiến trình WebView2 có thể giữ khóa thêm một lúc nên thử lại vài lần)
+        bool ok = false;
+        for (int i = 0; i < 6 && !ok; i++)
+        {
+            try
+            {
+                string notes = AppPaths.NotesPath(id);
+                if (File.Exists(notes)) File.Delete(notes);
+                string profile = AppPaths.ProfileDir(id);
+                if (Directory.Exists(profile)) Directory.Delete(profile, recursive: true);
+                ok = true;
+            }
+            catch
+            {
+                await Task.Delay(700);
+            }
+        }
+        if (!ok)
+        {
+            MessageBox.Show(this, "Đã gỡ tài khoản khỏi danh sách nhưng chưa xóa hết được thư mục dữ liệu (đang bị khóa). Bạn có thể xóa thủ công trong thư mục dữ liệu ở phần Cài đặt.", "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+    }
+
+    private void OpenSettings()
+    {
+        using var dlg = new SettingsForm(_settings);
+        if (dlg.ShowDialog(this) == DialogResult.OK)
+        {
+            ApplySyncTimer();
+        }
+    }
+
+    private void ApplySyncTimer()
+    {
+        _syncTimer.Stop();
+        if (_settings.SyncIntervalMinutes > 0)
+        {
+            _syncTimer.Interval = _settings.SyncIntervalMinutes * 60 * 1000;
+            _syncTimer.Start();
+        }
+    }
+
+    // ───────────── Cập nhật giao diện theo trạng thái ─────────────
+
+    private void OnSessionChanged(AccountSession s)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => OnSessionChanged(s)));
+            return;
+        }
+        if (_items.TryGetValue(s.Account.Id, out var item))
+        {
+            item.SetInfo(s.Account.Name, s.SubText, s.Kind);
+        }
+        if (s == _current) RefreshHeader();
+    }
+
+    private void RefreshHeader()
+    {
+        if (_current == null) return;
+        _title.Text = _current.Account.Name;
+        _status.Left = _title.Right + 14;
+        _status.Set(_current.StatusText, _current.Kind);
+        _btnToggle.Text = _current.IsOffline ? "Về Online" : "Bản Offline";
+        _title.PerformLayout();
+        _status.Left = _title.Left + TextRenderer.MeasureText(_title.Text, _title.Font).Width + 24;
     }
 }

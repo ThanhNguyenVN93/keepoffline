@@ -17,15 +17,24 @@
    - Khi không có kết nối mạng hoặc tải trang Keep thất bại, ứng dụng tự động chuyển sang giao diện HTML cục bộ dựng từ `notes.enc.json`.
    - Hỗ trợ tìm kiếm tức thì theo tiêu đề/nội dung và copy nhanh nội dung ghi chú.
 
-## Cấu trúc dự án (`D:\code\frm_keepoffline`)
+## Cấu trúc dự án
 
-- `frm_keepoffline.csproj`: Project `.NET Framework 4.8` (`net48`, `WinExe`, `UseWindowsForms`), dùng `Microsoft.Web.WebView2` (`1.0.2903.40`), `System.Security` và `System.Web.Extensions`.
-- `Program.cs`: Entry point khởi chạy `MainForm`.
-- `MainForm.cs`: Cửa sổ chính với header phẳng hiện đại (logo, status pill màu theo trạng thái Online/Offline, nút `Lưu snapshot`, `Bản Offline`, `Tải lại Keep`) và điều phối `WebView2` giữa chế độ Online / Offline.
-- `Services/AppPaths.cs`: Quản lý và tạo các thư mục ẩn `%LocalAppData%\KeepOffline` và `.webview_profile`.
-- `Services/NoteCryptoStorage.cs`: Định nghĩa model `NoteItem`, `ChecklistEntry`, `NotesSnapshot` và cơ chế đọc/ghi mã hóa DPAPI.
-- `Services/OfflinePageBuilder.cs`: Sinh giao diện HTML dạng lưới masonry cho chế độ Offline (chỉ đọc): tự động sáng/tối, phân nhóm Đã ghim/Khác, tìm kiếm (phím `/`), checklist, nhãn, copy.
-- `.gitignore`: Loại trừ `bin/`, `obj/`, `.vs/`, file tạm người dùng.
+Giao diện 2 panel: **sidebar trái** (danh sách tài khoản, `Thêm tài khoản`, `Cài đặt`) và **panel phải** (header + WebView2 của tài khoản đang chọn).
+
+- `frm_keepoffline.csproj`: Project `.NET Framework 4.8` (`net48`, `WinExe`, `UseWindowsForms`), dùng `Microsoft.Web.WebView2`.
+- `Program.cs`: Entry point.
+- `MainForm.cs`: Cửa sổ chính, sidebar, header, thêm/đổi tên/xóa tài khoản (chuột phải vào tài khoản), timer đồng bộ định kỳ.
+- `AccountSession.cs`: Mỗi tài khoản có `WebView2` + hồ sơ trình duyệt riêng + file sao lưu mã hóa riêng; điều phối Online/Offline và snapshot.
+- `UI/Controls.cs`: `StatusPill`, `FlatButton`, `SidebarItem` (avatar chữ cái + chấm trạng thái).
+- `UI/SettingsForm.cs`, `UI/PromptForm.cs`: Hộp Cài đặt và hộp nhập tên.
+- `Services/AppPaths.cs`: Đường dẫn dữ liệu. Tài khoản đầu tiên (`default`) dùng lại `.webview_profile` và `notes.enc.json` cũ; tài khoản thêm sau dùng `.webview_profile_<id>` và `notes_<id>.enc.json`.
+- `Services/AppSettings.cs`: Cấu hình + danh sách tài khoản (`settings.json`, không chứa dữ liệu ghi chú).
+- `Services/KeepScript.cs`: Script JS trích xuất ghi chú từ DOM Keep.
+- `Services/NoteCryptoStorage.cs`: Model `NoteItem`, `ChecklistEntry`, `NotesSnapshot` và đọc/ghi mã hóa DPAPI.
+- `Services/OfflinePageBuilder.cs`: HTML bản Offline (chỉ đọc): lưới thẻ, sáng/tối/tự động, Đã ghim/Khác, tìm kiếm (phím `/`), thu gọn ghi chú dài, copy.
+
+### Cài đặt
+Tự lưu snapshot sau khi Keep tải xong · chu kỳ tự đồng bộ (phút) · giao diện bản Offline (tự động/sáng/tối) · mở ở chế độ Offline khi khởi động · mở thư mục dữ liệu.
 
 ## Những việc đã hoàn thành
 
@@ -40,6 +49,8 @@
 
 - Đã chạy thật và kiểm chứng DOM Keep: selector cũ `[role="listitem"]` không khớp (0 kết quả). Script mới dùng `.IZ65Hb-n0tgWb.IZ65Hb-WsjYwc-nUpftc` (thẻ ghi chú), `[aria-label="Title"]` (tiêu đề), `.IZ65Hb-vIzZGf-bVEB4e-qJTHM` (nội dung), `[aria-label="Unpin"]` (ghim), tự cuộn để tải hết ghi chú, ID ổn định theo hash. Đã lưu thành công 3/3 ghi chú, nhận đúng trạng thái ghim.
 - Sửa lỗi lưu: `ExecuteScriptAsync` không chờ Promise → chạy script nền rồi thăm dò `window.__keepSnap`.
+
+- Đa tài khoản (mỗi tài khoản một hồ sơ WebView2 + file mã hóa riêng) và hộp Cài đặt.
 
 ## Việc cần làm tiếp
 

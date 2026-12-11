@@ -35,29 +35,29 @@ internal static class NoteCryptoStorage
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("KeepOffline.DPAPI.v1");
     private static readonly JavaScriptSerializer Serializer = new() { MaxJsonLength = int.MaxValue };
 
-    public static void SaveEncrypted(NotesSnapshot snapshot)
+    public static void SaveEncrypted(NotesSnapshot snapshot, string path)
     {
         AppPaths.EnsureDirectories();
         string json = Serializer.Serialize(snapshot);
         byte[] plainBytes = Encoding.UTF8.GetBytes(json);
         byte[] cipherBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
 
-        string tempPath = AppPaths.NotesFilePath + ".tmp";
+        string tempPath = path + ".tmp";
         File.WriteAllBytes(tempPath, cipherBytes);
-        File.Copy(tempPath, AppPaths.NotesFilePath, overwrite: true);
+        File.Copy(tempPath, path, overwrite: true);
         File.Delete(tempPath);
     }
 
-    public static NotesSnapshot LoadDecrypted()
+    public static NotesSnapshot LoadDecrypted(string path)
     {
-        if (!File.Exists(AppPaths.NotesFilePath))
+        if (!File.Exists(path))
         {
             return new NotesSnapshot();
         }
 
         try
         {
-            byte[] cipherBytes = File.ReadAllBytes(AppPaths.NotesFilePath);
+            byte[] cipherBytes = File.ReadAllBytes(path);
             byte[] plainBytes = ProtectedData.Unprotect(cipherBytes, Entropy, DataProtectionScope.CurrentUser);
             string json = Encoding.UTF8.GetString(plainBytes);
             return Serializer.Deserialize<NotesSnapshot>(json) ?? new NotesSnapshot();
