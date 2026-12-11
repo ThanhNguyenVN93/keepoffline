@@ -37,7 +37,7 @@ internal static class OfflinePageBuilder
         string titleHtml = string.IsNullOrWhiteSpace(note.Title) ? string.Empty : $"<h3>{title}</h3>";
         string body = string.IsNullOrWhiteSpace(note.Content)
             ? string.Empty
-            : $"<div class=\"text\">{WebUtility.HtmlEncode(note.Content).Replace("\n", "<br>")}</div>";
+            : $"<div class=\"text\">{WebUtility.HtmlEncode(note.Content)}</div>";
 
         var checklistHtml = new StringBuilder();
         if (note.Checklist.Count > 0)
@@ -57,6 +57,7 @@ internal static class OfflinePageBuilder
         return $"""
             <article class="{cls}"{style} data-search="{search}">
               {titleHtml}{body}{checklistHtml}
+              <button class="more" type="button" onclick="this.closest('.card').classList.toggle('open'); this.innerText = this.closest('.card').classList.contains('open') ? 'Thu gọn' : 'Xem thêm'">Xem thêm</button>
               <footer>
                 <div class="labels">{labelsHtml}</div>
                 <button class="copy-btn" type="button" onclick="copyNote(this)" title="Copy nội dung">Copy</button>
@@ -108,22 +109,26 @@ internal static class OfflinePageBuilder
                 * { box-sizing: border-box; }
                 html { scroll-behavior: smooth; }
                 body { margin:0; font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--ink); }
-                header { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:14px; padding:12px 24px; background:var(--surface); border-bottom:1px solid var(--line); }
-                .search { position:relative; flex:1; max-width:640px; margin:0 auto; }
+                header { position:sticky; top:0; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 24px; background:var(--surface); border-bottom:1px solid var(--line); }
+                .search { position:relative; flex:1; max-width:640px; }
                 .search svg { position:absolute; left:14px; top:50%; transform:translateY(-50%); width:18px; height:18px; fill:var(--muted); }
                 input[type="search"] { width:100%; padding:10px 16px 10px 42px; border-radius:24px; border:1px solid transparent; background:var(--bg); color:var(--ink); font:inherit; font-size:14px; outline:none; transition:box-shadow .15s, background .15s; }
                 input[type="search"]:focus { background:var(--surface); box-shadow:var(--shadow); border-color:var(--line); }
-                .badge { display:inline-flex; align-items:center; gap:6px; background:var(--accent-soft); color:var(--accent-ink); padding:5px 12px; border-radius:16px; font-size:12px; font-weight:600; white-space:nowrap; }
+                .badge { display:none;; align-items:center; gap:6px; background:var(--accent-soft); color:var(--accent-ink); padding:5px 12px; border-radius:16px; font-size:12px; font-weight:600; white-space:nowrap; }
                 .badge::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--accent); }
                 .meta { font-size:12px; color:var(--muted); white-space:nowrap; text-align:right; line-height:1.35; }
-                main { max-width:1400px; margin:0 auto; padding:8px 24px 48px; }
+                main { max-width:1500px; margin:0 auto; padding:8px 24px 48px; }
                 .section { margin:24px 4px 12px; font-size:11px; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); font-weight:600; }
-                .grid { column-width:240px; column-gap:16px; }
-                .card { break-inside:avoid; display:inline-block; width:100%; margin:0 0 16px; padding:14px 16px 10px; border-radius:12px; border:1px solid var(--line); background:var(--surface); box-shadow:none; transition:box-shadow .15s, transform .15s; }
+                .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:16px; align-items:start; }
+                .card { position:relative; margin:0; padding:14px 16px 8px; border-radius:12px; border:1px solid var(--line); background:var(--surface); box-shadow:none; transition:box-shadow .15s, transform .15s; }
                 .card.colored { border-color:rgba(128,128,128,.25); }
                 .card:hover { box-shadow:var(--shadow); transform:translateY(-1px); }
                 .card h3 { margin:0 0 8px; font-size:15px; font-weight:600; line-height:1.35; word-break:break-word; }
-                .text { font-size:13.5px; line-height:1.55; word-break:break-word; }
+                .text { font-size:13.5px; line-height:1.5; word-break:break-word; white-space:pre-wrap; max-height:260px; overflow:hidden; }
+                .card.clamp:not(.open) .text { -webkit-mask-image:linear-gradient(#000 70%,transparent); mask-image:linear-gradient(#000 70%,transparent); }
+                .card.open .text { max-height:none; }
+                .more { display:none; border:none; background:none; color:inherit; font:inherit; font-size:12px; font-weight:600; opacity:.7; cursor:pointer; padding:2px 0; }
+                .card.clamp .more { display:inline-block; }
                 .checklist { list-style:none; padding:0; margin:6px 0 0; }
                 .checklist li { display:flex; gap:8px; align-items:flex-start; padding:3px 0; font-size:13.5px; line-height:1.45; }
                 .checklist .box { flex:none; width:14px; height:14px; margin-top:3px; border:1.5px solid currentColor; border-radius:3px; opacity:.55; }
@@ -145,7 +150,6 @@ internal static class OfflinePageBuilder
             </head>
             <body>
               <header>
-                <span class="badge">Offline · Chỉ đọc</span>
                 <div class="search">
                   <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
                   <input type="search" id="q" placeholder="Tìm trong {{total}} ghi chú..." autocomplete="off" oninput="filterNotes(this.value)" />
@@ -184,6 +188,7 @@ internal static class OfflinePageBuilder
                   btn.innerText = 'Đã copy ✓';
                   setTimeout(() => btn.innerText = 'Copy', 1200);
                 }
+                document.querySelectorAll('.card .text').forEach(t => { if (t.scrollHeight > t.clientHeight + 4) t.closest('.card').classList.add('clamp'); });
                 document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement.id !== 'q') { e.preventDefault(); document.getElementById('q').focus(); } });
               </script>
             </body>

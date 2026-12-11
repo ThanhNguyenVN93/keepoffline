@@ -215,7 +215,9 @@ public sealed class MainForm : Form
                 for (const card of cards) {
                   const inner = card.querySelector('.IZ65Hb-TBnied') || card;
                   const title = txt(card.querySelector('[role="textbox"][aria-label="Title"]'));
-                  const content = txt(card.querySelector('.IZ65Hb-vIzZGf-bVEB4e-qJTHM'));
+                  const box = card.querySelector('.IZ65Hb-vIzZGf-bVEB4e-qJTHM');
+                  const lines = box ? [...box.querySelectorAll('p, br')].filter(n => n.tagName === 'P' || n.parentElement.tagName !== 'P').map(n => n.tagName === 'BR' ? '' : (n.textContent || '').replace(/\u00a0/g, ' ').trimEnd()) : [];
+                  const content = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
                   const checklist = [];
                   for (const cb of card.querySelectorAll('[role="checkbox"], [aria-checked]')) {
