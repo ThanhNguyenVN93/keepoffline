@@ -60,6 +60,8 @@ internal static class NoteTransfer
                 Checklist = n.Checklist.Select(c => new ChecklistEntry { Text = c.Text, Checked = c.Checked }).ToList(),
                 Color = n.Color,
                 Labels = n.Labels.ToList(),
+                ImageUrls = n.ImageUrls.ToList(),
+                Images = n.Images.Select(a => new Attachment { Url = a.Url, Mime = a.Mime, Data = a.Data }).ToList(),
                 IsPinned = n.IsPinned,
                 ImportedFrom = string.IsNullOrEmpty(n.ImportedFrom) ? fromName : n.ImportedFrom
             });

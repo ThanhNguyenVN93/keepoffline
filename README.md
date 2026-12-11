@@ -88,3 +88,13 @@ Tự lưu snapshot sau khi Keep tải xong · chu kỳ tự đồng bộ (phút)
 
 - Checklist và nhãn: selector hiện là đoán (`[role="checkbox"]`/`[aria-checked]`, `.IZ65Hb-jfdpUb label`) vì tài khoản test chưa có ghi chú checklist/nhãn/màu — cần kiểm chứng khi có dữ liệu. Lưu ý class Keep (`IZ65Hb-...`) bị Google đổi định kỳ.
 - Đẩy lên Keep phụ thuộc giao diện Keep (aria-label tiếng Anh); nếu Google đổi giao diện cần cập nhật `KeepPusher`.
+
+
+## Tính năng bổ sung (đợt 3)
+
+- **Tìm kiếm nâng cao (bản Offline):** gõ không dấu vẫn ra ("viet nam" → "Việt Nam"), từ khóa được tô sáng, khi đang tìm thì kết quả gồm cả ghi chú đã xóa; có bộ lọc 🆕 7/30 ngày (ghi chú mới thêm kể từ lần sao lưu đầu tiên).
+- **Ghi chú nhạy cảm:** quét cục bộ (không gửi đi đâu) các ghi chú trông như chứa mật khẩu, khóa API, JWT, private key, số thẻ (Luhn). Có nhãn 🔑, bộ lọc "Nhạy cảm" và thông báo khi xuất hiện ghi chú mới như vậy (tắt được trong Cài đặt).
+- **Kiểm tra bản mới:** mỗi ngày một lần hỏi GitHub Releases (một yêu cầu GET công khai, không gửi dữ liệu người dùng); nút "Kiểm tra bản mới ngay" trong Cài đặt > Cập nhật. Repo riêng tư hoặc chưa có Release thì im lặng.
+- **Đồng bộ hai chiều:** nút "⇄ Đồng bộ hai chiều" trong cửa sổ Chép/Nhập: ghi chú mới ở mỗi bên được chép sang bên kia (cả bản sao lưu lẫn Google Keep). Chỉ thêm, không xóa/ghi đè; ghi chú trùng tiêu đề nhưng khác nội dung được giữ cả hai bản và báo xung đột; ghi chú đã xóa không hồi sinh.
+- **Ảnh đính kèm:** ảnh trong ghi chú được tải qua CDP, thu nhỏ (≤900px, JPEG) và lưu mã hóa cùng ghi chú, hiện trong bản Offline (tối đa 6 ảnh/ghi chú; tắt được trong Cài đặt). Lưu ý: chưa kiểm chứng với ghi chú có ảnh thật; ảnh không được đẩy lên Keep khi đồng bộ.
+- **CI/Release:** `.github/workflows/ci.yml` build + `--selftest` + `tools/check-loc.ps1` (mọi chuỗi `Loc.T` phải có bản dịch). Đẩy tag `v1.2.0` để tự tạo GitHub Release kèm file zip.

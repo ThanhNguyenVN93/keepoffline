@@ -27,6 +27,19 @@ internal sealed class NoteItem
 
     /// <summary>Lần đầu app thấy ghi chú này (rỗng = có từ lần sao lưu đầu tiên hoặc không rõ). Dùng cho bộ lọc "mới thêm".</summary>
     public string FirstSeen { get; set; } = string.Empty;
+
+    /// <summary>Địa chỉ ảnh đính kèm đọc được trên Keep (chỉ để nhận biết đã tải ảnh nào).</summary>
+    public List<string> ImageUrls { get; set; } = new();
+
+    /// <summary>Ảnh đính kèm đã thu nhỏ (mã hóa cùng ghi chú).</summary>
+    public List<Attachment> Images { get; set; } = new();
+}
+
+internal sealed class Attachment
+{
+    public string Url { get; set; } = string.Empty;
+    public string Mime { get; set; } = "image/jpeg";
+    public string Data { get; set; } = string.Empty;   // base64
 }
 
 internal sealed class ChecklistEntry

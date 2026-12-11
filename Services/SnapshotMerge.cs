@@ -11,7 +11,8 @@ internal static class SnapshotMerge
     private static NoteItem Clone(NoteItem n) => new()
     {
         Id = n.Id, Title = n.Title, Content = n.Content, Color = n.Color, IsPinned = n.IsPinned, ImportedFrom = n.ImportedFrom,
-        DeletedOnKeep = n.DeletedOnKeep, DeletedAt = n.DeletedAt, FirstSeen = n.FirstSeen, Labels = n.Labels.ToList(),
+        DeletedOnKeep = n.DeletedOnKeep, DeletedAt = n.DeletedAt, FirstSeen = n.FirstSeen,
+        ImageUrls = n.ImageUrls.ToList(), Images = n.Images.Select(a => new Attachment { Url = a.Url, Mime = a.Mime, Data = a.Data }).ToList(), Labels = n.Labels.ToList(),
         Checklist = n.Checklist.Select(c => new ChecklistEntry { Text = c.Text, Checked = c.Checked }).ToList()
     };
 

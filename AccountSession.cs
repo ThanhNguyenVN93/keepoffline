@@ -293,6 +293,8 @@ internal sealed class AccountSession : IDisposable
                 // Giữ lại các ghi chú đã chép/nhập từ tài khoản khác (trừ khi đã có bản trùng trên Keep)
                 string notesPath = AppPaths.NotesPath(Account.Id);
                 var oldNotes = NoteCryptoStorage.LoadDecrypted(notesPath).Notes;
+                if (_settings.SaveImages && notes.Any(n => n.ImageUrls.Count > 0))
+                    await ImageFetcher.AttachAsync(View.CoreWebView2, notes, oldNotes);
                 int oldCount = SnapshotMerge.ActiveCount(oldNotes);
                 if (SnapshotMerge.IsSuspiciousDrop(oldCount, notes.Count))
                 {

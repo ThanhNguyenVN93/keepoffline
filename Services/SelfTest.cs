@@ -193,6 +193,36 @@ internal static class SelfTest
             Check("sau khi chép, đồng bộ lại không còn gì", again.ToA.Count == 0 && again.ToB.Count == 0);
         });
 
+        Case("ảnh đính kèm", () =>
+        {
+            byte[] big;
+            using (var bmp = new System.Drawing.Bitmap(2000, 1200))
+            {
+                var rnd = new Random(1);
+                for (int y = 0; y < bmp.Height; y += 4) for (int x = 0; x < bmp.Width; x += 4) bmp.SetPixel(x, y, System.Drawing.Color.FromArgb(rnd.Next(256), rnd.Next(256), rnd.Next(256)));
+                using var ms = new MemoryStream(); bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png); big = ms.ToArray();
+            }
+            var att = ImageFetcher.Shrink(big, "image/png", "https://x/y");
+            Check("ảnh lớn được thu nhỏ về JPEG", att != null && att.Mime == "image/jpeg" && att.Data.Length < big.Length);
+            using (var back = System.Drawing.Image.FromStream(new MemoryStream(Convert.FromBase64String(att!.Data))))
+                Check("cạnh dài ≤ 900px", Math.Max(back.Width, back.Height) <= 900, back.Width + "x" + back.Height);
+            Check("dữ liệu rác → null", ImageFetcher.Shrink(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }.Concat(new byte[200_000]).ToArray(), "image/png", "u") == null);
+            Check("ảnh nhỏ giữ nguyên", ImageFetcher.Shrink(new byte[] { 1, 2, 3 }, "image/gif", "u")?.Data == Convert.ToBase64String(new byte[] { 1, 2, 3 }));
+            Check("đoán mime JPEG", ImageFetcher.GuessMime(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }) == "image/jpeg");
+
+            var n = N("img1", "Có ảnh", "mô tả"); n.ImageUrls.Add("https://x/y"); n.Images.Add(att);
+            string p = AppPaths.NotesPath("imgacc");
+            NoteCryptoStorage.SaveEncrypted(new NotesSnapshot { Notes = { n } }, p);
+            var rt = NoteCryptoStorage.LoadDecrypted(p).Notes[0];
+            Check("ảnh lưu mã hóa rồi đọc lại", rt.Images.Count == 1 && rt.Images[0].Data == att.Data && rt.ImageUrls[0] == "https://x/y");
+            var merged = SnapshotMerge.Apply(new List<NoteItem>(), new List<NoteItem> { rt }, true, "T");
+            Check("ghi chú đã xóa vẫn giữ ảnh", merged.Count == 1 && merged[0].Images.Count == 1);
+            string html = OfflinePageBuilder.BuildHtml(new NotesSnapshot { Notes = { rt } }, "light");
+            Check("trang offline hiển thị ảnh", html.Contains("class=\"imgs\"") && html.Contains("data:image/jpeg;base64,"));
+            var (added, _) = NoteTransfer.Merge("imgacc2", new[] { rt }, "A");
+            Check("chép sang tài khoản khác kèm ảnh", added == 1 && NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath("imgacc2")).Notes[0].Images.Count == 1);
+        });
+
         Case("Lịch sử bản sao lưu", () =>
         {
             string p = AppPaths.NotesPath("h1");

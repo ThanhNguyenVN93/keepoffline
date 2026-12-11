@@ -303,6 +303,7 @@ internal static class LocEn
         { "Kiểm tra bản mới ngay", "Check for updates now" },
         { "Phiên bản đang dùng: {0}", "Current version: {0}" },
         { "Tự kiểm tra bản mới trên GitHub (mỗi ngày một lần)", "Check GitHub for new versions (once a day)" },
+        { "Lưu cả ảnh đính kèm (thu nhỏ) vào bản Offline", "Also save attached images (downscaled) in the Offline copy" },
         { "⇄ Đồng bộ hai chiều", "⇄ Two-way sync" },
         { "\"{0}\" và \"{1}\" đã giống nhau, không có gì để đồng bộ.", "\"{0}\" and \"{1}\" are already identical, nothing to sync." },
         { "\n\nLưu ý: {0} ghi chú trùng tiêu đề nhưng nội dung khác (có thể được sửa ở một bên). Cả hai phiên bản đều được giữ, không ghi đè.", "\n\nNote: {0} note(s) share a title but differ in content (possibly edited on one side). Both versions are kept, nothing is overwritten." },

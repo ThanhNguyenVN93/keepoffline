@@ -34,6 +34,8 @@ internal static class OfflinePageBuilder
         }
 
         string title = WebUtility.HtmlEncode(note.Title);
+        string imagesHtml = note.Images.Count == 0 ? string.Empty
+            : "<div class=\"imgs\">" + string.Concat(note.Images.Select(a => $"<img loading=\"lazy\" alt=\"\" src=\"data:{WebUtility.HtmlEncode(a.Mime)};base64,{a.Data}\">")) + "</div>";
         string titleHtml = string.IsNullOrWhiteSpace(note.Title) ? string.Empty : $"<h3>{title}</h3>";
         string body = string.IsNullOrWhiteSpace(note.Content)
             ? string.Empty
@@ -70,7 +72,7 @@ internal static class OfflinePageBuilder
         string moreLbl = Loc.T("Xem thêm"), lessLbl = Loc.T("Thu gọn"), copyTitle = Loc.T("Copy nội dung"), delTitle = Loc.T("Xóa khỏi bản offline"), delLbl = Loc.T("Xóa");
         return $"""
             <article class="{cls}"{style} data-search="{search}" data-id="{WebUtility.HtmlEncode(note.Id)}" data-labels="{labelKey}" data-pinned="{(note.IsPinned ? 1 : 0)}" data-color="{colorKey}" data-deleted="{(note.DeletedOnKeep ? 1 : 0)}" data-first="{WebUtility.HtmlEncode(note.FirstSeen)}" data-secret="{(secret ? 1 : 0)}">
-              {deletedBadge}{titleHtml}{body}{checklistHtml}
+              {deletedBadge}{imagesHtml}{titleHtml}{body}{checklistHtml}
               <button class="more" type="button" onclick="this.closest('.card').classList.toggle('open'); this.innerText = this.closest('.card').classList.contains('open') ? '{lessLbl}' : '{moreLbl}'">{moreLbl}</button>
               <footer>
                 <div class="labels">{labelsHtml}</div>
@@ -211,6 +213,8 @@ internal static class OfflinePageBuilder
                 .chip.on { background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
                 mark { background:var(--accent-soft); color:inherit; border-radius:3px; padding:0 1px; }
                 .label.secret { background:#fde7e9; color:#b3261e; }
+                .imgs { display:flex; flex-direction:column; gap:6px; margin:-2px -2px 8px; }
+                .imgs img { width:100%; max-height:260px; object-fit:cover; border-radius:8px; }
                 .chip.swatch { width:24px; height:24px; padding:0; border-radius:50%; background:var(--c); }
                 .chip.swatch.on { outline:2px solid var(--accent); outline-offset:2px; }
                 .card.deleted { opacity:.78; border-style:dashed; }

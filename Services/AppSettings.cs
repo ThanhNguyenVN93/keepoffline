@@ -49,6 +49,8 @@ internal sealed class AppSettings
     public bool Notify { get; set; } = true;
     /// <summary>Cảnh báo khi ghi chú có vẻ chứa mật khẩu/khóa/số thẻ.</summary>
     public bool WarnSecrets { get; set; } = true;
+    /// <summary>Lưu cả ảnh đính kèm (thu nhỏ) vào bản Offline.</summary>
+    public bool SaveImages { get; set; } = true;
     /// <summary>Tự hỏi GitHub Releases xem có bản mới (không gửi dữ liệu người dùng).</summary>
     public bool CheckUpdates { get; set; } = true;
     public string LastUpdateCheck { get; set; } = string.Empty;

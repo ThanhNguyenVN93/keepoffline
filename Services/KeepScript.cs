@@ -29,12 +29,16 @@ internal static class KeepScript
               const labels = [...new Set([...card.querySelectorAll('.IZ65Hb-jfdpUb label')]
                 .filter(l => l.offsetParent !== null).map(l => txt(l)).filter(Boolean))];
 
-              if (!title && !content && checklist.length === 0) continue;
+              const images = [...new Set([...card.querySelectorAll('img')]
+                .filter(im => im.naturalWidth >= 80 && im.naturalHeight >= 60 && !im.closest('button, [role="button"], [role="menuitem"]'))
+                .map(im => im.currentSrc || im.src).filter(u => /^https:/.test(u)))];
+
+              if (!title && !content && checklist.length === 0 && images.length === 0) continue;
               const key = hash(title + '|' + content + '|' + checklist.map(c => c.Text).join('|'));
               seen.set(key, {
                 Id: key, Title: title, Content: content, Checklist: checklist,
                 Color: getComputedStyle(inner).backgroundColor,
-                Labels: labels,
+                Labels: labels, ImageUrls: images,
                 IsPinned: !!card.querySelector('[aria-label="Unpin"]')
               });
             }

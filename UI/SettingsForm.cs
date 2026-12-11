@@ -19,6 +19,7 @@ internal sealed class SettingsForm : Form
     private readonly Label _lockState = new() { AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
     private readonly CheckBox _toTray = new() { Text = Loc.T("Đóng cửa sổ thì thu xuống khay hệ thống (vẫn đồng bộ nền)"), AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
     private readonly CheckBox _keepDeleted = new() { Text = Loc.T("Giữ ghi chú đã xóa/sửa trên Keep ở bản Offline"), AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0) };
+    private readonly CheckBox _saveImages = new() { Text = Loc.T("Lưu cả ảnh đính kèm (thu nhỏ) vào bản Offline"), AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 4) };
     private readonly CheckBox _warnSecrets = new() { Text = Loc.T("Cảnh báo ghi chú có vẻ chứa mật khẩu/khóa/số thẻ"), AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 4) };
     private readonly CheckBox _checkUpdates = new() { Text = Loc.T("Tự kiểm tra bản mới trên GitHub (mỗi ngày một lần)"), AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 4) };
     private readonly Label _updateState = new() { AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 8, 0, 0) };
@@ -72,6 +73,7 @@ internal sealed class SettingsForm : Form
 
         var keep = DialogKit.Card(Loc.T("Ghi chú đã xóa trên Keep"), CardWidth);
         keep.Controls.Add(_keepDeleted);
+        keep.Controls.Add(_saveImages);
         keep.Controls.Add(DialogKit.Hint(Loc.T("Bật: ghi chú biến mất khỏi Keep vẫn nằm ở bản Offline (mục \"Đã xóa\", có nút Khôi phục) tối đa 200 ghi chú. Sửa nội dung một ghi chú cũng để lại bản cũ ở đó. Tắt: bản Offline luôn y hệt Keep."), CardWidth - 32));
         body.Controls.Add(keep);
 
@@ -163,6 +165,7 @@ internal sealed class SettingsForm : Form
         _keepDeleted.Checked = settings.KeepDeleted;
         _notify.Checked = settings.Notify;
         _warnSecrets.Checked = settings.WarnSecrets;
+        _saveImages.Checked = settings.SaveImages;
         _checkUpdates.Checked = settings.CheckUpdates;
         _hotkey.Checked = settings.HotkeyEnabled;
         _lockOnWin.Checked = settings.LockOnWindowsLock;
@@ -295,6 +298,7 @@ internal sealed class SettingsForm : Form
         _settings.KeepDeleted = _keepDeleted.Checked;
         _settings.Notify = _notify.Checked;
         _settings.WarnSecrets = _warnSecrets.Checked;
+        _settings.SaveImages = _saveImages.Checked;
         _settings.CheckUpdates = _checkUpdates.Checked;
         _settings.HotkeyEnabled = _hotkey.Checked;
         _settings.LockOnWindowsLock = _lockOnWin.Checked;
