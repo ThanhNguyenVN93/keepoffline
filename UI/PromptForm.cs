@@ -5,7 +5,7 @@ namespace KeepOffline.UI;
 
 internal sealed class PromptForm : Form
 {
-    private readonly TextBox _input = new() { Width = 340, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 10.5f), Margin = new Padding(0, 6, 0, 0) };
+    private readonly TextBox _input = new() { Width = 340, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 10.5f), Margin = new Padding(0, 6, 0, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
 
     private PromptForm(string title, string label, string initial)
     {

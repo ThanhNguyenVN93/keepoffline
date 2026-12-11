@@ -12,21 +12,23 @@ namespace KeepOffline;
 
 public sealed class MainForm : Form
 {
-    private static readonly Color SidebarBg = Color.FromArgb(32, 33, 36);
-    private static readonly Color Ink = Color.FromArgb(32, 33, 36);
-    private static readonly Color Accent = Color.FromArgb(251, 188, 4);
-
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly List<AccountSession> _sessions = new();
     private readonly Dictionary<string, SidebarItem> _items = new();
     private AccountSession? _current;
 
-    private readonly Panel _sidebar = new() { Dock = DockStyle.Left, Width = 264, BackColor = SidebarBg };
-    private readonly Panel _list = new() { Dock = DockStyle.Fill, BackColor = SidebarBg, AutoScroll = true };
-    private readonly Panel _content = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(250, 250, 250) };
+    private readonly Panel _sidebar = new() { Dock = DockStyle.Left, Width = 264 };
+    private readonly Panel _list = new() { Dock = DockStyle.Fill, AutoScroll = true };
+    private readonly Panel _sideTop = new() { Dock = DockStyle.Top, Height = 64 };
+    private readonly Label _sideBrand = new() { Text = "Keep Offline", Left = 54, Top = 19, AutoSize = true, Font = new Font("Segoe UI Semibold", 12.5f) };
+    private readonly Label _caption = new() { Text = "TÀI KHOẢN", Dock = DockStyle.Top, Height = 26, Padding = new Padding(20, 6, 0, 0), Font = new Font("Segoe UI Semibold", 8f) };
+    private readonly Panel _sideBottom = new() { Dock = DockStyle.Bottom, Height = 104, Padding = new Padding(12, 8, 12, 12) };
+    private readonly Panel _sideSpacer = new() { Dock = DockStyle.Top, Height = 8 };
+    private readonly Panel _headerDivider = new() { Dock = DockStyle.Bottom, Height = 1 };
+    private readonly Panel _content = new() { Dock = DockStyle.Fill };
     private readonly Panel _viewHost = new() { Dock = DockStyle.Fill };
-    private readonly Panel _header = new() { Dock = DockStyle.Top, Height = 56, BackColor = Color.White };
-    private readonly Label _title = new() { AutoSize = true, Left = 20, Top = 14, Font = new Font("Segoe UI Semibold", 12.5f), ForeColor = Ink };
+    private readonly Panel _header = new() { Dock = DockStyle.Top, Height = 56 };
+    private readonly Label _title = new() { AutoSize = true, Left = 20, Top = 14, Font = new Font("Segoe UI Semibold", 12.5f) };
     private readonly StatusPill _status = new() { Top = 15 };
     private readonly FlatButton _btnSnapshot = new("Lưu snapshot", primary: true);
     private readonly FlatButton _btnToggle = new("Bản Offline");
@@ -43,7 +45,7 @@ public sealed class MainForm : Form
         MinimumSize = new Size(860, 520);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 9.5f);
-        Dwm.StyleTitleBar(this, SidebarBg, Color.FromArgb(232, 234, 237), dark: true);
+        Theme.Apply(_settings.OfflineTheme);
 
         BuildSidebar();
         BuildHeader();
@@ -53,6 +55,11 @@ public sealed class MainForm : Form
         _content.Controls.Add(_header);
         Controls.Add(_content);
         Controls.Add(_sidebar);
+        Theme.Changed += ApplyTheme;
+        FormClosed += (_, _) => Theme.Changed -= ApplyTheme;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
+        FormClosed += (_, _) => Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
+        ApplyTheme();
 
         _btnSnapshot.Click += async (_, _) => { if (_current != null) await _current.SnapshotAsync(); };
         _btnToggle.Click += (_, _) => _current?.Toggle();
@@ -85,45 +92,51 @@ public sealed class MainForm : Form
 
     private void BuildSidebar()
     {
-        var top = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = SidebarBg };
-        var logo = new Panel { Left = 18, Top = 18, Width = 28, Height = 28, BackColor = Color.Transparent };
-        logo.Paint += (_, e) =>
-        {
-            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using var br = new SolidBrush(Accent);
-            using var path = Gfx.RoundedRect(new Rectangle(0, 0, 27, 27), 8);
-            e.Graphics.FillPath(br, path);
-            using var f = new Font("Segoe UI Semibold", 12f);
-            using var ink = new SolidBrush(Ink);
-            e.Graphics.DrawString("K", f, ink, new RectangleF(0, 0, 28, 28), new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
-        };
-        top.Controls.Add(logo);
-        top.Controls.Add(new Label { Text = "Keep Offline", Left = 54, Top = 19, AutoSize = true, Font = new Font("Segoe UI Semibold", 12.5f), ForeColor = Color.FromArgb(232, 234, 237) });
+        _sideTop.Controls.Add(new LogoBadge { Left = 18, Top = 18 });
+        _sideTop.Controls.Add(_sideBrand);
 
-        var caption = new Label
-        {
-            Text = "TÀI KHOẢN",
-            Dock = DockStyle.Top,
-            Height = 26,
-            Padding = new Padding(20, 6, 0, 0),
-            Font = new Font("Segoe UI Semibold", 8f),
-            ForeColor = Color.FromArgb(154, 160, 166),
-            BackColor = SidebarBg
-        };
-
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 104, BackColor = SidebarBg, Padding = new Padding(12, 8, 12, 12) };
         var btnAdd = new FlatButton("＋  Thêm tài khoản", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         var btnSettings = new FlatButton("⚙  Cài đặt", dark: true) { Dock = DockStyle.Top, AutoSize = false, Height = 38, Margin = Padding.Empty };
         btnAdd.Click += async (_, _) => await AddAccountAsync();
         btnSettings.Click += (_, _) => OpenSettings();
-        bottom.Controls.Add(btnSettings);
-        bottom.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8, BackColor = SidebarBg });
-        bottom.Controls.Add(btnAdd);
+        _sideBottom.Controls.Add(btnSettings);
+        _sideBottom.Controls.Add(_sideSpacer);
+        _sideBottom.Controls.Add(btnAdd);
 
         _sidebar.Controls.Add(_list);
-        _sidebar.Controls.Add(bottom);
-        _sidebar.Controls.Add(caption);
-        _sidebar.Controls.Add(top);
+        _sidebar.Controls.Add(_sideBottom);
+        _sidebar.Controls.Add(_caption);
+        _sidebar.Controls.Add(_sideTop);
+    }
+
+    private void ApplyTheme()
+    {
+        var p = Theme.Current;
+        BackColor = p.Page;
+        _sidebar.BackColor = p.Sidebar;
+        _list.BackColor = p.Sidebar;
+        _sideTop.BackColor = p.Sidebar;
+        _sideBrand.ForeColor = p.SidebarText;
+        _caption.BackColor = p.Sidebar;
+        _caption.ForeColor = p.SidebarMuted;
+        _sideBottom.BackColor = p.Sidebar;
+        _sideSpacer.BackColor = p.Sidebar;
+        _content.BackColor = p.Page;
+        _viewHost.BackColor = p.Page;
+        _header.BackColor = p.Header;
+        _headerDivider.BackColor = p.Line;
+        _title.ForeColor = p.Text;
+        Dwm.StyleTitleBar(this, p.Sidebar, p.SidebarText, p.Dark);
+        foreach (var item in _items.Values) item.Invalidate();
+    }
+
+    private void OnSystemPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != Microsoft.Win32.UserPreferenceCategory.General || IsDisposed) return;
+        BeginInvoke(new Action(() =>
+        {
+            if (_settings.OfflineTheme == "auto") Theme.Apply("auto");
+        }));
     }
 
     private void BuildHeader()
@@ -141,9 +154,8 @@ public sealed class MainForm : Form
         buttons.Controls.Add(_btnReload);
         buttons.Controls.Add(_btnSnapshot);
 
-        var divider = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Color.FromArgb(224, 224, 224) };
         _header.Controls.Add(buttons);
-        _header.Controls.Add(divider);
+        _header.Controls.Add(_headerDivider);
         _header.Controls.Add(_title);
         _header.Controls.Add(_status);
         _status.Set("Chưa chọn tài khoản", StatusKind.Info);
@@ -292,6 +304,7 @@ public sealed class MainForm : Form
         if (dlg.ShowDialog(this) == DialogResult.OK)
         {
             ApplySyncTimer();
+            Theme.Apply(_settings.OfflineTheme);
         }
     }
 

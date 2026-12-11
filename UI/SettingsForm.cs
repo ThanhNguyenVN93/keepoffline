@@ -12,14 +12,14 @@ internal sealed class SettingsForm : Form
 
     private readonly AppSettings _settings;
     private readonly CheckBox _autoSync = new() { Text = "Tự lưu snapshot sau khi Google Keep tải xong", AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
-    private readonly NumericUpDown _interval = new() { Width = 72, Minimum = 0, Maximum = 1440, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0) };
+    private readonly NumericUpDown _interval = new() { Width = 72, Minimum = 0, Maximum = 1440, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
     private readonly SegmentedControl _theme = new("Tự động", "Sáng", "Tối") { Margin = new Padding(0, 0, 0, 10) };
     private readonly CheckBox _startOffline = new() { Text = "Mở ở chế độ Offline khi khởi động", AutoSize = true };
 
     public SettingsForm(AppSettings settings)
     {
         _settings = settings;
-        DialogKit.Setup(this, "Cài đặt", 468, 566);
+        DialogKit.Setup(this, "Cài đặt", 468, 600);
         var (ok, _) = DialogKit.AddFooter(this);
         ok.Click += (_, _) => Apply();
         DialogKit.AddHeader(this, "Cài đặt");
@@ -36,9 +36,13 @@ internal sealed class SettingsForm : Form
         sync.Controls.Add(DialogKit.Hint("Chỉ áp dụng cho các tài khoản đã mở và đang Online.", CardWidth - 32));
         body.Controls.Add(sync);
 
-        var offline = DialogKit.Card("Bản Offline", CardWidth);
-        offline.Controls.Add(new Label { Text = "Giao diện (Tự động = theo Windows)", AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 4) });
-        offline.Controls.Add(_theme);
+        var look = DialogKit.Card("Giao diện", CardWidth);
+        look.Controls.Add(new Label { Text = "Áp dụng cho toàn bộ ứng dụng, trang Keep và bản Offline.", AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 8) });
+        look.Controls.Add(_theme);
+        look.Controls.Add(DialogKit.Hint("Tự động = theo chế độ sáng/tối của Windows.", CardWidth - 32));
+        body.Controls.Add(look);
+
+        var offline = DialogKit.Card("Khởi động", CardWidth);
         offline.Controls.Add(_startOffline);
         body.Controls.Add(offline);
 

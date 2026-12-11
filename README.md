@@ -25,6 +25,7 @@ Giao diện 2 panel: **sidebar trái** (danh sách tài khoản, `Thêm tài kho
 - `Program.cs`: Entry point.
 - `MainForm.cs`: Cửa sổ chính, sidebar, header, thêm/đổi tên/xóa tài khoản (chuột phải vào tài khoản), timer đồng bộ định kỳ.
 - `AccountSession.cs`: Mỗi tài khoản có `WebView2` + hồ sơ trình duyệt riêng + file sao lưu mã hóa riêng; điều phối Online/Offline và snapshot.
+- `UI/Theme.cs`: Bảng màu sáng/tối dùng chung (cài đặt Giao diện: Tự động theo Windows / Sáng / Tối), áp dụng cho cửa sổ chính, sidebar, hộp thoại, bản Offline và `PreferredColorScheme` của WebView2.
 - `UI/Controls.cs`: `StatusPill`, `FlatButton`, `SidebarItem` (avatar chữ cái + chấm trạng thái).
 - `UI/SettingsForm.cs`, `UI/PromptForm.cs`: Hộp Cài đặt và hộp nhập tên.
 - `Services/AppPaths.cs`: Đường dẫn dữ liệu. Tài khoản đầu tiên (`default`) dùng lại `.webview_profile` và `notes.enc.json` cũ; tài khoản thêm sau dùng `.webview_profile_<id>` và `notes_<id>.enc.json`.

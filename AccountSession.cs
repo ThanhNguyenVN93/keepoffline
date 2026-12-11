@@ -35,6 +35,29 @@ internal sealed class AccountSession : IDisposable
     {
         Account = account;
         _settings = settings;
+        Theme.Changed += OnThemeChanged;
+    }
+
+    private void OnThemeChanged()
+    {
+        ApplyColorScheme();
+        if (IsOffline && IsReady) ShowOffline();   // dựng lại trang Offline theo giao diện mới
+    }
+
+    /// <summary>Cho trang Keep (và mọi trang web) theo chế độ sáng/tối của app.</summary>
+    private void ApplyColorScheme()
+    {
+        if (!IsReady) return;
+        try
+        {
+            View.CoreWebView2.Profile.PreferredColorScheme = Theme.Mode == "light"
+                ? CoreWebView2PreferredColorScheme.Light
+                : Theme.Mode == "dark" ? CoreWebView2PreferredColorScheme.Dark : CoreWebView2PreferredColorScheme.Auto;
+        }
+        catch
+        {
+            // Runtime cũ không hỗ trợ Profile: bỏ qua
+        }
     }
 
     private void SetStatus(string text, StatusKind kind, string? sub = null)
@@ -61,6 +84,7 @@ internal sealed class AccountSession : IDisposable
             var env = await CoreWebView2Environment.CreateAsync(browserExecutableFolder: null, userDataFolder: profile);
             await View.EnsureCoreWebView2Async(env);
             View.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
+            ApplyColorScheme();
         }
         catch (Exception ex)
         {
@@ -92,7 +116,7 @@ internal sealed class AccountSession : IDisposable
         if (!IsReady) return;
         IsOffline = true;
         var snapshot = NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(Account.Id));
-        View.CoreWebView2.NavigateToString(OfflinePageBuilder.BuildHtml(snapshot, _settings.OfflineTheme));
+        View.CoreWebView2.NavigateToString(OfflinePageBuilder.BuildHtml(snapshot, Theme.Mode));
         SetStatus($"Offline · {snapshot.Notes.Count} ghi chú", StatusKind.Offline, $"Offline · {snapshot.Notes.Count} ghi chú");
     }
 
@@ -177,6 +201,7 @@ internal sealed class AccountSession : IDisposable
 
     public void Dispose()
     {
+        Theme.Changed -= OnThemeChanged;
         try { View.Dispose(); } catch { }
     }
 }

@@ -3,16 +3,12 @@ using System.Windows.Forms;
 
 namespace KeepOffline.UI;
 
-/// <summary>Khung hộp thoại đồng bộ với cửa sổ chính: tiêu đề tối, header trắng có logo, thân xám nhạt với thẻ trắng, chân trang với nút vàng.</summary>
+/// <summary>Khung hộp thoại dùng chung bảng màu với cửa sổ chính (Theme.Current).</summary>
 internal static class DialogKit
 {
-    public static readonly Color Ink = Color.FromArgb(32, 33, 36);
-    public static readonly Color Muted = Color.FromArgb(95, 99, 104);
-    public static readonly Color Line = Color.FromArgb(224, 224, 224);
-    public static readonly Color PageBg = Color.FromArgb(250, 250, 250);
-
     public static void Setup(Form f, string title, int width, int height)
     {
+        var p = Theme.Current;
         f.Text = title;
         f.FormBorderStyle = FormBorderStyle.FixedDialog;
         f.StartPosition = FormStartPosition.CenterParent;
@@ -21,16 +17,17 @@ internal static class DialogKit
         f.ShowInTaskbar = false;
         f.ClientSize = new Size(width, height);
         f.Font = new Font("Segoe UI", 9.5f);
-        f.BackColor = PageBg;
-        f.ForeColor = Ink;
-        Dwm.StyleTitleBar(f, Color.FromArgb(32, 33, 36), Color.FromArgb(232, 234, 237), dark: true);
+        f.BackColor = p.Page;
+        f.ForeColor = p.Text;
+        Dwm.StyleTitleBar(f, p.Sidebar, p.SidebarText, p.Dark);
     }
 
-    /// <summary>Header trắng giống header cửa sổ chính (logo + tiêu đề).</summary>
+    /// <summary>Header giống header cửa sổ chính (logo + tiêu đề).</summary>
     public static void AddHeader(Form f, string title)
     {
-        var header = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = Color.White };
-        header.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Line });
+        var p = Theme.Current;
+        var header = new Panel { Dock = DockStyle.Top, Height = 56, BackColor = p.Header };
+        header.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = p.Line });
         header.Controls.Add(new LogoBadge { Left = 20, Top = 14 });
         header.Controls.Add(new Label
         {
@@ -39,7 +36,7 @@ internal static class DialogKit
             Top = 15,
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 12.5f),
-            ForeColor = Ink
+            ForeColor = p.Text
         });
         f.Controls.Add(header);
     }
@@ -47,8 +44,9 @@ internal static class DialogKit
     /// <summary>Chân trang với 2 nút; trả về (Lưu, Hủy).</summary>
     public static (FlatButton ok, FlatButton cancel) AddFooter(Form f, string okText = "Lưu")
     {
-        var footer = new Panel { Dock = DockStyle.Bottom, Height = 60, BackColor = Color.White };
-        footer.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Line });
+        var p = Theme.Current;
+        var footer = new Panel { Dock = DockStyle.Bottom, Height = 60, BackColor = p.Header };
+        footer.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 1, BackColor = p.Line });
 
         var flow = new FlowLayoutPanel
         {
@@ -68,7 +66,6 @@ internal static class DialogKit
         return (ok, cancel);
     }
 
-    /// <summary>Vùng thân: nền xám nhạt, các thẻ xếp dọc.</summary>
     public static FlowLayoutPanel Body() => new()
     {
         Dock = DockStyle.Fill,
@@ -76,12 +73,13 @@ internal static class DialogKit
         WrapContents = false,
         AutoScroll = true,
         Padding = new Padding(20, 16, 20, 0),
-        BackColor = PageBg
+        BackColor = Theme.Current.Page
     };
 
-    /// <summary>Thẻ trắng bo viền cho một nhóm cài đặt.</summary>
+    /// <summary>Thẻ bo viền cho một nhóm cài đặt.</summary>
     public static FlowLayoutPanel Card(string title, int width)
     {
+        var p = Theme.Current;
         var card = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.TopDown,
@@ -91,20 +89,20 @@ internal static class DialogKit
             MinimumSize = new Size(width, 0),
             Padding = new Padding(16, 12, 16, 14),
             Margin = new Padding(0, 0, 0, 14),
-            BackColor = Color.White
+            BackColor = p.Card,
+            ForeColor = p.Text
         };
         card.Paint += (_, e) =>
         {
-            var r = new Rectangle(0, 0, card.Width - 1, card.Height - 1);
-            using var pen = new Pen(Line);
-            e.Graphics.DrawRectangle(pen, r);
+            using var pen = new Pen(p.Line);
+            e.Graphics.DrawRectangle(pen, new Rectangle(0, 0, card.Width - 1, card.Height - 1));
         };
         card.Controls.Add(new Label
         {
             Text = title.ToUpperInvariant(),
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 8.5f),
-            ForeColor = Muted,
+            ForeColor = p.Muted,
             Margin = new Padding(0, 0, 0, 8)
         });
         return card;
@@ -115,7 +113,7 @@ internal static class DialogKit
         Text = text,
         AutoSize = true,
         MaximumSize = new Size(maxWidth, 0),
-        ForeColor = Muted,
+        ForeColor = Theme.Current.Muted,
         Margin = new Padding(0, 4, 0, 0)
     };
 }
