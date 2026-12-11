@@ -24,6 +24,7 @@ public sealed partial class MainForm
     private bool _hotkeyRegistered;
     private bool _needCenter;
     private bool _hotkeyFallbackNotified;
+    private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 60 * 60 * 1000 };
     private readonly System.Windows.Forms.Timer _backupTimer = new() { Interval = 10 * 60 * 1000 };
     private bool _backupRunning;
 
@@ -65,7 +66,10 @@ public sealed partial class MainForm
         Load += async (_, _) => { await Task.Delay(20000); await RunBackupIfDueAsync(); };
 
         // Kiểm tra bản mới (tối đa mỗi ngày một lần, im lặng nếu không có gì)
-        Load += async (_, _) => { await Task.Delay(45000); await CheckForUpdateAsync(); };
+        // Kiểm tra sớm sau khi mở (8s), rồi lặp mỗi giờ để app chạy nền lâu cũng thấy bản mới; mất mạng thì lần sau thử lại
+        Load += async (_, _) => { await Task.Delay(8000); await CheckForUpdateAsync(); };
+        _updateTimer.Tick += async (_, _) => await CheckForUpdateAsync();
+        _updateTimer.Start();
         Load += async (_, _) => { await Task.Delay(4000); if (Visible) await ShowWhatsNewAsync(); else { _settings.LastRunVersion = Services.UpdateChecker.Current.ToString(3); } };
         if (_tray != null) _tray.BalloonTipClicked += (_, _) => { if (_pendingUpdate != null) { ShowFromTray(); _ = RunUpdateFlowAsync(_pendingUpdate); } };
 
@@ -206,22 +210,25 @@ public sealed partial class MainForm
         }
     }
 
+    private bool _updateChecking;
+
     private async Task CheckForUpdateAsync()
     {
         try
         {
             if (!_settings.CheckUpdates) return;
-            string today = DateTime.Now.ToString("yyyy-MM-dd");
-            if (_settings.LastUpdateCheck == today) return;
-            var r = await Services.UpdateChecker.CheckAsync();
-            _settings.LastUpdateCheck = today;
-            _settings.Save();
+            if (_updateChecking) return;
+            _updateChecking = true;
+            Services.UpdateResult r;
+            try { r = await Services.UpdateChecker.CheckAsync(); } finally { _updateChecking = false; }
+            _settings.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             Services.Log.Info("Kiểm tra bản mới: " + r.State + (string.IsNullOrEmpty(r.Latest) ? "" : " " + r.Latest) + (string.IsNullOrEmpty(r.Reason) ? "" : " (" + r.Reason + ")"));
-            if (r.State == Services.UpdateState.Newer && _settings.SkippedVersion != r.Latest)
+            if (r.State == Services.UpdateState.Newer)
             {
-                _settings.SkippedVersion = r.Latest;   // chỉ báo một lần cho mỗi phiên bản
+                _pendingUpdate = r;   // luôn giữ để menu khay hiện "Cập nhật lên X", kể cả sau khi khởi động lại
+                if (_settings.SkippedVersion == r.Latest) return;   // chỉ bật hộp thoại / thông báo một lần cho mỗi phiên bản
+                _settings.SkippedVersion = r.Latest;
                 _settings.Save();
-                _pendingUpdate = r;
                 if (Visible && WindowState != FormWindowState.Minimized) await RunUpdateFlowAsync(r);   // đang xem app: hiện luôn hộp thoại
                 else if (_tray != null)
                 {
