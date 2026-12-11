@@ -303,5 +303,12 @@ internal static class LocEn
         { "Kiểm tra bản mới ngay", "Check for updates now" },
         { "Phiên bản đang dùng: {0}", "Current version: {0}" },
         { "Tự kiểm tra bản mới trên GitHub (mỗi ngày một lần)", "Check GitHub for new versions (once a day)" },
+        { "⇄ Đồng bộ hai chiều", "⇄ Two-way sync" },
+        { "\"{0}\" và \"{1}\" đã giống nhau, không có gì để đồng bộ.", "\"{0}\" and \"{1}\" are already identical, nothing to sync." },
+        { "\n\nLưu ý: {0} ghi chú trùng tiêu đề nhưng nội dung khác (có thể được sửa ở một bên). Cả hai phiên bản đều được giữ, không ghi đè.", "\n\nNote: {0} note(s) share a title but differ in content (possibly edited on one side). Both versions are kept, nothing is overwritten." },
+        { "Đồng bộ hai chiều giữa \"{0}\" và \"{1}\"?\n\n• {2} ghi chú \"{3}\" → \"{4}\"\n• {5} ghi chú \"{6}\" → \"{7}\"\n\nChỉ thêm, không xóa/ghi đè. Sau đó tự tạo trên Google Keep của từng bên (đừng thao tác chuột/bàn phím trong lúc chạy).", "Two-way sync between \"{0}\" and \"{1}\"?\n\n• {2} note(s) \"{3}\" → \"{4}\"\n• {5} note(s) \"{6}\" → \"{7}\"\n\nAdd-only, nothing is deleted or overwritten. Notes are then created on each side's Google Keep (don't touch the mouse/keyboard while it runs)." },
+        { "Đồng bộ hai chiều", "Two-way sync" },
+        { "Đang đẩy lên Keep của \"{0}\"… {1}/{2}", "Pushing to \"{0}\" on Keep… {1}/{2}" },
+        { "Đồng bộ hai chiều xong: tạo {0} ghi chú trên Keep của \"{1}\" và {2} trên Keep của \"{3}\".", "Two-way sync done: created {0} note(s) on \"{1}\" Keep and {2} on \"{3}\" Keep." },
     };
 }

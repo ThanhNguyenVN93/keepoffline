@@ -169,8 +169,11 @@ internal sealed class TransferForm : Form
         _labelFilter.SelectedIndex = 0;
         var quickBtn = new FlatButton(Loc.T("⚡ Đồng bộ nhanh: nguồn → đích")) { Margin = new Padding(0, 1, 0, 0) };
         quickBtn.Click += async (_, _) => await QuickSyncAsync();
+        var mirrorBtn = new FlatButton(Loc.T("⇄ Đồng bộ hai chiều")) { Margin = new Padding(8, 1, 0, 0) };
+        mirrorBtn.Click += async (_, _) => await MirrorSyncAsync();
         quick.Controls.Add(_labelFilter);
         quick.Controls.Add(quickBtn);
+        quick.Controls.Add(mirrorBtn);
         footer.Controls.Add(quick);
         footer.Controls.Add(msgHost);
 
@@ -258,6 +261,57 @@ internal sealed class TransferForm : Form
         catch (Exception ex)
         {
             Log.Error("Đồng bộ nhanh thất bại", ex);
+            ShowMessage(Loc.T("Đã chép vào bản sao lưu nhưng chưa đẩy được lên Keep: ") + ex.Message);
+        }
+        finally
+        {
+            _pushBtn.Enabled = true;
+        }
+    }
+
+    /// <summary>Hợp nhất hai chiều: ghi chú mới ở mỗi bên được chép sang bên kia (cả bản sao lưu lẫn Google Keep). Không xóa, không ghi đè.</summary>
+    private async Task MirrorSyncAsync()
+    {
+        var a = _left.Account;
+        var b = _right.Account;
+        if (a == null || b == null) return;
+        if (a.Id == b.Id) { ShowMessage(Loc.T("Nguồn và đích đang là cùng một tài khoản.")); return; }
+
+        var plan = NoteTransfer.PlanMirror(NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(a.Id)).Notes, NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath(b.Id)).Notes);
+        if (plan.ToA.Count == 0 && plan.ToB.Count == 0)
+        {
+            ShowMessage(Loc.F("\"{0}\" và \"{1}\" đã giống nhau, không có gì để đồng bộ.", a.Name, b.Name));
+            return;
+        }
+        string conflictNote = plan.Conflicts > 0 ? Loc.F("\n\nLưu ý: {0} ghi chú trùng tiêu đề nhưng nội dung khác (có thể được sửa ở một bên). Cả hai phiên bản đều được giữ, không ghi đè.", plan.Conflicts) : "";
+        var ask = MessageBox.Show(this,
+            Loc.F("Đồng bộ hai chiều giữa \"{0}\" và \"{1}\"?\n\n• {2} ghi chú \"{3}\" → \"{4}\"\n• {5} ghi chú \"{6}\" → \"{7}\"\n\nChỉ thêm, không xóa/ghi đè. Sau đó tự tạo trên Google Keep của từng bên (đừng thao tác chuột/bàn phím trong lúc chạy).", a.Name, b.Name, plan.ToB.Count, a.Name, b.Name, plan.ToA.Count, b.Name, a.Name) + conflictNote,
+            Loc.T("Đồng bộ hai chiều"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (ask != DialogResult.Yes) return;
+
+        _pushBtn.Enabled = false;
+        int pushedB = 0, pushedA = 0;
+        try
+        {
+            if (plan.ToB.Count > 0)
+            {
+                NoteTransfer.Merge(b.Id, plan.ToB, a.Name);
+                LoadPane(_right);
+                pushedB = await _push(b.Id, plan.ToB, (d, t) => ShowMessage(Loc.F("Đang đẩy lên Keep của \"{0}\"… {1}/{2}", b.Name, d, t)));
+            }
+            if (plan.ToA.Count > 0)
+            {
+                NoteTransfer.Merge(a.Id, plan.ToA, b.Name);
+                LoadPane(_left);
+                pushedA = await _push(a.Id, plan.ToA, (d, t) => ShowMessage(Loc.F("Đang đẩy lên Keep của \"{0}\"… {1}/{2}", a.Name, d, t)));
+            }
+            Log.Info($"Đồng bộ hai chiều \"{a.Name}\" ⇄ \"{b.Name}\": {plan.ToB.Count} sang B, {plan.ToA.Count} sang A, xung đột {plan.Conflicts}");
+            LoadPane(_left); LoadPane(_right);
+            ShowMessage(Loc.F("Đồng bộ hai chiều xong: tạo {0} ghi chú trên Keep của \"{1}\" và {2} trên Keep của \"{3}\".", pushedB, b.Name, pushedA, a.Name));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Đồng bộ hai chiều thất bại", ex);
             ShowMessage(Loc.T("Đã chép vào bản sao lưu nhưng chưa đẩy được lên Keep: ") + ex.Message);
         }
         finally

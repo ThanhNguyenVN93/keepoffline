@@ -179,6 +179,20 @@ internal static class SelfTest
             Check("đích gắn nguồn", NoteCryptoStorage.LoadDecrypted(AppPaths.NotesPath("B")).Notes.All(n => n.ImportedFrom == "A"));
         });
 
+        Case("Đồng bộ hai chiều (hợp nhất)", () =>
+        {
+            var A = new List<NoteItem> { N("1", "chung", "x"), N("2", "chỉ ở A", "a"), N("5", "Báo cáo", "bản A") };
+            var B = new List<NoteItem> { N("1", "chung", "x"), N("3", "chỉ ở B", "b"), N("9", "Chung", "  X "), N("6", "Báo cáo", "bản B") };
+            var gone = N("4", "đã xóa ở B", "z"); gone.DeletedOnKeep = true; B.Add(gone);
+            var plan = NoteTransfer.PlanMirror(A, B);
+            Check("A→B chỉ gồm ghi chú chưa có (2 và 5)", plan.ToB.Select(n => n.Id).OrderBy(x => x).SequenceEqual(new[] { "2", "5" }));
+            Check("B→A chỉ gồm 3 và 6 (9 trùng nội dung với 1 nên bỏ)", plan.ToA.Select(n => n.Id).OrderBy(x => x).SequenceEqual(new[] { "3", "6" }));
+            Check("ghi chú đã xóa không được hồi sinh", plan.ToA.All(n => n.Id != "4"));
+            Check("phát hiện 1 xung đột trùng tiêu đề", plan.Conflicts == 1, "conflicts=" + plan.Conflicts);
+            var again = NoteTransfer.PlanMirror(A.Concat(plan.ToA).ToList(), B.Concat(plan.ToB).ToList());
+            Check("sau khi chép, đồng bộ lại không còn gì", again.ToA.Count == 0 && again.ToB.Count == 0);
+        });
+
         Case("Lịch sử bản sao lưu", () =>
         {
             string p = AppPaths.NotesPath("h1");

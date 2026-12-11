@@ -3,8 +3,40 @@ using System.Linq;
 
 namespace KeepOffline.Services;
 
+internal sealed class MirrorPlan
+{
+    public List<NoteItem> ToB { get; } = new();
+    public List<NoteItem> ToA { get; } = new();
+    /// <summary>Số cặp "cùng tiêu đề nhưng nội dung khác" (có thể là bản sửa ở một bên): cả hai phiên bản đều được giữ, không ghi đè bên nào.</summary>
+    public int Conflicts { get; set; }
+}
+
 internal static class NoteTransfer
 {
+    /// <summary>Chữ ký nội dung (bỏ khác biệt khoảng trắng/hoa thường) để nhận ra cùng một ghi chú dù Id băm khác nhau.</summary>
+    public static string Signature(NoteItem n)
+    {
+        static string Norm(string? s) => System.Text.RegularExpressions.Regex.Replace((s ?? "").ToLowerInvariant(), @"\s+", " ").Trim();
+        return Norm(n.Title) + "\u0001" + Norm(n.Content) + "\u0001" + string.Join("\u0002", n.Checklist.Select(c => Norm(c.Text)));
+    }
+
+    /// <summary>
+    /// Đồng bộ hai chiều dạng hợp nhất (union): ghi chú nào bên này có mà bên kia chưa có (theo Id hoặc chữ ký nội dung) thì chép sang.
+    /// Không xóa gì, không ghi đè; ghi chú đã xóa trên Keep không được hồi sinh.
+    /// </summary>
+    public static MirrorPlan PlanMirror(IEnumerable<NoteItem> a, IEnumerable<NoteItem> b)
+    {
+        var listA = a.ToList(); var listB = b.ToList();
+        var plan = new MirrorPlan();
+        var idsA = new HashSet<string>(listA.Select(n => n.Id)); var idsB = new HashSet<string>(listB.Select(n => n.Id));
+        var sigA = new HashSet<string>(listA.Select(Signature)); var sigB = new HashSet<string>(listB.Select(Signature));
+        foreach (var n in listA.Where(n => !n.DeletedOnKeep && !idsB.Contains(n.Id) && !sigB.Contains(Signature(n)))) plan.ToB.Add(n);
+        foreach (var n in listB.Where(n => !n.DeletedOnKeep && !idsA.Contains(n.Id) && !sigA.Contains(Signature(n)))) plan.ToA.Add(n);
+        var titlesB = new HashSet<string>(plan.ToA.Select(n => n.Title.Trim().ToLowerInvariant()).Where(t => t.Length > 0));
+        plan.Conflicts = plan.ToB.Select(n => n.Title.Trim().ToLowerInvariant()).Where(t => t.Length > 0).Distinct().Count(titlesB.Contains);
+        return plan;
+    }
+
     /// <summary>Thêm ghi chú vào bản sao lưu cục bộ của tài khoản đích; bỏ qua ghi chú đã có (cùng Id).</summary>
     public static (int added, int skipped) Merge(string targetAccountId, IEnumerable<NoteItem> notes, string fromName)
     {
