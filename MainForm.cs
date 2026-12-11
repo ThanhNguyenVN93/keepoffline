@@ -43,6 +43,7 @@ public sealed class MainForm : Form
         MinimumSize = new Size(860, 520);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 9.5f);
+        Dwm.StyleTitleBar(this, SidebarBg, Color.FromArgb(232, 234, 237), dark: true);
 
         BuildSidebar();
         BuildHeader();

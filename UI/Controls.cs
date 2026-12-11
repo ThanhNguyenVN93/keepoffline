@@ -193,3 +193,31 @@ internal sealed class SidebarItem : Control
         return Color.FromArgb((int)((r + m) * 255), (int)((g + m) * 255), (int)((b + m) * 255));
     }
 }
+
+internal static class Dwm
+{
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    /// <summary>Đặt màu thanh tiêu đề (Windows 11) và bật chế độ tối cho tiêu đề nếu nền tối.</summary>
+    public static void StyleTitleBar(Form f, Color caption, Color text, bool dark)
+    {
+        void Apply()
+        {
+            try
+            {
+                int d = dark ? 1 : 0;
+                DwmSetWindowAttribute(f.Handle, 20, ref d, 4);
+                int c = caption.R | (caption.G << 8) | (caption.B << 16);
+                DwmSetWindowAttribute(f.Handle, 35, ref c, 4);
+                int t = text.R | (text.G << 8) | (text.B << 16);
+                DwmSetWindowAttribute(f.Handle, 36, ref t, 4);
+            }
+            catch
+            {
+                // Windows cũ: bỏ qua
+            }
+        }
+        if (f.IsHandleCreated) Apply(); else f.HandleCreated += (_, _) => Apply();
+    }
+}
