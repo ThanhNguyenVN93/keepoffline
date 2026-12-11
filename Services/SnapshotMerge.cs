@@ -11,7 +11,7 @@ internal static class SnapshotMerge
     private static NoteItem Clone(NoteItem n) => new()
     {
         Id = n.Id, Title = n.Title, Content = n.Content, Color = n.Color, IsPinned = n.IsPinned, ImportedFrom = n.ImportedFrom,
-        DeletedOnKeep = n.DeletedOnKeep, DeletedAt = n.DeletedAt, Labels = n.Labels.ToList(),
+        DeletedOnKeep = n.DeletedOnKeep, DeletedAt = n.DeletedAt, FirstSeen = n.FirstSeen, Labels = n.Labels.ToList(),
         Checklist = n.Checklist.Select(c => new ChecklistEntry { Text = c.Text, Checked = c.Checked }).ToList()
     };
 
@@ -27,9 +27,18 @@ internal static class SnapshotMerge
     /// </summary>
     public static List<NoteItem> Apply(List<NoteItem> online, IEnumerable<NoteItem> old, bool keepDeleted, string now)
     {
-        var result = new List<NoteItem>(online);
-        var onlineIds = new HashSet<string>(online.Select(n => n.Id));
         var oldList = old.ToList();
+        var oldById = new Dictionary<string, NoteItem>();
+        foreach (var o in oldList) oldById[o.Id] = o;
+        var result = new List<NoteItem>(online);
+        // Ghi nhớ lần đầu thấy: ghi chú đã có thì giữ mốc cũ; ghi chú mới (khi đã có bản sao lưu trước đó) lấy mốc hiện tại
+        bool hadBackup = oldList.Count > 0;
+        foreach (var n in online)
+        {
+            if (oldById.TryGetValue(n.Id, out var prev)) n.FirstSeen = prev.FirstSeen;
+            else if (string.IsNullOrEmpty(n.FirstSeen)) n.FirstSeen = hadBackup ? now : string.Empty;
+        }
+        var onlineIds = new HashSet<string>(online.Select(n => n.Id));
 
         result.AddRange(oldList.Where(n => !string.IsNullOrEmpty(n.ImportedFrom) && !n.DeletedOnKeep && !onlineIds.Contains(n.Id)));
 

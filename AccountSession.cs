@@ -316,6 +316,17 @@ internal sealed class AccountSession : IDisposable
                 Log.Info($"[{Account.Name}] Snapshot: lưu {active} ghi chú" + (kept > 0 ? $" (+{kept} đã xóa trên Keep)" : ""));
                 SetStatus(Loc.F("Online · Đã lưu {0} ghi chú", active), StatusKind.Online, Loc.F("Online · {0} ghi chú", active));
                 _failNotified = false;
+
+                if (_settings.WarnSecrets && oldNotes.Count > 0)
+                {
+                    var known = new HashSet<string>(oldNotes.Select(o => o.Id));
+                    int fresh = merged.Count(n => !known.Contains(n.Id) && SecretScanner.IsSensitive(n));
+                    if (fresh > 0)
+                    {
+                        Log.Info($"[{Account.Name}] Phát hiện {fresh} ghi chú mới có vẻ chứa mật khẩu/khóa/số thẻ");
+                        Notice?.Invoke(Loc.T("Keep Offline - ghi chú nhạy cảm"), Loc.F("{0}: có {1} ghi chú mới trông như chứa mật khẩu/khóa/số thẻ. Cân nhắc chuyển sang trình quản lý mật khẩu (lọc 🔑 ở bản Offline).", Account.Name, fresh));
+                    }
+                }
             }
         }
         catch (Exception ex)

@@ -64,6 +64,9 @@ public sealed partial class MainForm
         _backupTimer.Start();
         Load += async (_, _) => { await Task.Delay(20000); await RunBackupIfDueAsync(); };
 
+        // Kiểm tra bản mới (tối đa mỗi ngày một lần, im lặng nếu không có gì)
+        Load += async (_, _) => { await Task.Delay(45000); await CheckForUpdateAsync(); };
+
         // Giữ đường dẫn khởi động cùng Windows luôn đúng (khi đã bật mà exe bị di chuyển)
         StartupManager.Heal(_settings.StartWithWindows);
     }
@@ -147,6 +150,27 @@ public sealed partial class MainForm
     }
 
     // ───────────── Thông báo ─────────────
+
+    private async Task CheckForUpdateAsync()
+    {
+        try
+        {
+            if (!_settings.CheckUpdates) return;
+            string today = DateTime.Now.ToString("yyyy-MM-dd");
+            if (_settings.LastUpdateCheck == today) return;
+            var r = await Services.UpdateChecker.CheckAsync();
+            _settings.LastUpdateCheck = today;
+            _settings.Save();
+            Services.Log.Info("Kiểm tra bản mới: " + r.State + (string.IsNullOrEmpty(r.Latest) ? "" : " " + r.Latest) + (string.IsNullOrEmpty(r.Reason) ? "" : " (" + r.Reason + ")"));
+            if (r.State == Services.UpdateState.Newer && _settings.SkippedVersion != r.Latest)
+            {
+                _settings.SkippedVersion = r.Latest;   // chỉ báo một lần cho mỗi phiên bản
+                _settings.Save();
+                ShowNotice("Keep Offline", Loc.F("Có bản mới {0}. Mở Cài đặt > Cập nhật để tải.", r.Latest));
+            }
+        }
+        catch (Exception ex) { Services.Log.Warn("Kiểm tra bản mới lỗi: " + ex.Message); }
+    }
 
     private void ShowNotice(string title, string text)
     {

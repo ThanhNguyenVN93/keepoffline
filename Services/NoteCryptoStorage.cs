@@ -24,6 +24,9 @@ internal sealed class NoteItem
     /// <summary>Ghi chú không còn trên Keep online (đã xóa hoặc đã sửa nội dung) nhưng được giữ lại ở bản Offline.</summary>
     public bool DeletedOnKeep { get; set; }
     public string DeletedAt { get; set; } = string.Empty;
+
+    /// <summary>Lần đầu app thấy ghi chú này (rỗng = có từ lần sao lưu đầu tiên hoặc không rõ). Dùng cho bộ lọc "mới thêm".</summary>
+    public string FirstSeen { get; set; } = string.Empty;
 }
 
 internal sealed class ChecklistEntry

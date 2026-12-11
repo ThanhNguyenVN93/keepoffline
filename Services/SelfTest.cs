@@ -87,6 +87,40 @@ internal static class SelfTest
             finally { Loc.Init("vi"); }
         });
 
+        Case("quét ghi chú nhạy cảm", () =>
+        {
+            Check("nhận ra 'mật khẩu: xxx'", SecretScanner.IsSensitive(N("s1", "Wifi", "mật khẩu: Abc12345")));
+            Check("nhận ra 'password = ...'", SecretScanner.IsSensitive(N("s2", "", "password = hunter22")));
+            Check("nhận ra khóa kiểu sk-...", SecretScanner.IsSensitive(N("s3", "", "key sk-abcdefghijklmnop1234")));
+            Check("nhận ra private key", SecretScanner.IsSensitive(N("s4", "", "-----BEGIN RSA PRIVATE KEY-----")));
+            Check("nhận ra số thẻ hợp lệ (Luhn)", SecretScanner.IsSensitive(N("s5", "", "thẻ 4111 1111 1111 1111")));
+            Check("không báo số thẻ sai Luhn", !SecretScanner.IsSensitive(N("s6", "", "mã 4111 1111 1111 1112")));
+            Check("không báo ghi chú thường", !SecretScanner.IsSensitive(N("s7", "Mua sữa", "hôm nay nhớ mua sữa và bánh mì, mật khẩu thì không ghi ở đây")));
+            Check("không báo từ chứa 'mk' bên trong từ khác", !SecretScanner.IsSensitive(N("s8", "", "đi sunmk: abcdef")));
+            var del = N("s9", "", "mật khẩu: Abc12345"); del.DeletedOnKeep = true;
+            Check("ghi chú đã xóa không tính", !SecretScanner.IsSensitive(del));
+        });
+
+        Case("kiểm tra bản mới / mốc lần đầu thấy", () =>
+        {
+            Check("ParseTag v1.2.3", UpdateChecker.ParseTag("v1.2.3") == new Version(1, 2, 3));
+            Check("ParseTag 1.2.3-beta", UpdateChecker.ParseTag("1.2.3-beta") == new Version(1, 2, 3));
+            Check("ParseTag '2'", UpdateChecker.ParseTag("2") == new Version(2, 0));
+            Check("ParseTag rác → null", UpdateChecker.ParseTag("abc") == null && UpdateChecker.ParseTag("") == null);
+            Check("bản mới hơn", UpdateChecker.Compare("v1.2.0", "", new Version(1, 1, 0, 0)).State == UpdateState.Newer);
+            Check("cùng bản", UpdateChecker.Compare("v1.1.0", "", new Version(1, 1, 0, 0)).State == UpdateState.UpToDate);
+            Check("tag lạ → Unavailable", UpdateChecker.Compare("nightly", "", new Version(1, 1, 0, 0)).State == UpdateState.Unavailable);
+
+            var oldN = new List<NoteItem> { N("a", "A", "x") };
+            oldN[0].FirstSeen = "T0";
+            var online = new List<NoteItem> { N("a", "A", "x"), N("b", "B", "y") };
+            var res = SnapshotMerge.Apply(online, oldN, true, "T9");
+            Check("FirstSeen: ghi chú cũ giữ mốc", res.Single(n => n.Id == "a").FirstSeen == "T0");
+            Check("FirstSeen: ghi chú mới lấy mốc hiện tại", res.Single(n => n.Id == "b").FirstSeen == "T9");
+            var first = SnapshotMerge.Apply(new List<NoteItem> { N("z", "Z", "z") }, new List<NoteItem>(), true, "T9");
+            Check("FirstSeen: lần sao lưu đầu không gắn mốc", first[0].FirstSeen == "");
+        });
+
         Case("Lưu/đọc mã hóa", () =>
         {
             string p = AppPaths.NotesPath("t1");

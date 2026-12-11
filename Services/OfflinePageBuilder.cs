@@ -52,7 +52,9 @@ internal static class OfflinePageBuilder
         }
 
         string importedHtml = string.IsNullOrEmpty(note.ImportedFrom) ? string.Empty : Loc.F("<span class=\"label imported\" title=\"Chép từ tài khoản khác\">↘ {0}</span>", WebUtility.HtmlEncode(note.ImportedFrom));
-        string labelsHtml = importedHtml + string.Concat(note.Labels.Select(l => $"<span class=\"label\">{WebUtility.HtmlEncode(l)}</span>"));
+        bool secret = SecretScanner.IsSensitive(note);
+        string secretHtml = secret ? "<span class=\"label secret\" title=\"" + Loc.T("Ghi chú này có vẻ chứa mật khẩu/khóa/số thẻ") + "\">🔑</span>" : string.Empty;
+        string labelsHtml = secretHtml + importedHtml + string.Concat(note.Labels.Select(l => $"<span class=\"label\">{WebUtility.HtmlEncode(l)}</span>"));
         string search = WebUtility.HtmlEncode((note.Title + " " + note.Content + " " + string.Join(" ", note.Labels) + " " + string.Join(" ", note.Checklist.Select(i => i.Text))).ToLowerInvariant());
 
         string colorKey = cls.Contains("colored") ? $"{r},{g},{b}" : string.Empty;
@@ -67,7 +69,7 @@ internal static class OfflinePageBuilder
 
         string moreLbl = Loc.T("Xem thêm"), lessLbl = Loc.T("Thu gọn"), copyTitle = Loc.T("Copy nội dung"), delTitle = Loc.T("Xóa khỏi bản offline"), delLbl = Loc.T("Xóa");
         return $"""
-            <article class="{cls}"{style} data-search="{search}" data-id="{WebUtility.HtmlEncode(note.Id)}" data-labels="{labelKey}" data-pinned="{(note.IsPinned ? 1 : 0)}" data-color="{colorKey}" data-deleted="{(note.DeletedOnKeep ? 1 : 0)}">
+            <article class="{cls}"{style} data-search="{search}" data-id="{WebUtility.HtmlEncode(note.Id)}" data-labels="{labelKey}" data-pinned="{(note.IsPinned ? 1 : 0)}" data-color="{colorKey}" data-deleted="{(note.DeletedOnKeep ? 1 : 0)}" data-first="{WebUtility.HtmlEncode(note.FirstSeen)}" data-secret="{(secret ? 1 : 0)}">
               {deletedBadge}{titleHtml}{body}{checklistHtml}
               <button class="more" type="button" onclick="this.closest('.card').classList.toggle('open'); this.innerText = this.closest('.card').classList.contains('open') ? '{lessLbl}' : '{moreLbl}'">{moreLbl}</button>
               <footer>
@@ -134,6 +136,13 @@ internal static class OfflinePageBuilder
             chips.Append($"<button class=\"chip\" data-t=\"label\" data-v=\"{WebUtility.HtmlEncode(l)}\" onclick=\"setChip(this)\">🏷 {WebUtility.HtmlEncode(l)}</button>");
         foreach (var grp in active.Select(n => TryParseCustomColor((n.Color ?? "").Trim(), out int cr, out int cg, out int cb) ? $"{cr},{cg},{cb}" : "").Where(x => x != "").GroupBy(x => x))
             chips.Append(Loc.F("<button class=\"chip swatch\" data-t=\"color\" data-v=\"{0}\" title=\"{1} ghi chú\" style=\"--c:rgb({2})\" onclick=\"setChip(this)\"></button>", grp.Key, grp.Count(), grp.Key));
+        if (active.Any(n => !string.IsNullOrEmpty(n.FirstSeen)))
+        {
+            chips.Append(Loc.F("<button class=\"chip\" data-t=\"new\" data-v=\"7\" onclick=\"setChip(this)\">🆕 {0} ngày</button>", 7));
+            chips.Append(Loc.F("<button class=\"chip\" data-t=\"new\" data-v=\"30\" onclick=\"setChip(this)\">🆕 {0} ngày</button>", 30));
+        }
+        int secretCount = active.Count(SecretScanner.IsSensitive);
+        if (secretCount > 0) chips.Append(Loc.F("<button class=\"chip\" data-t=\"secret\" onclick=\"setChip(this)\">🔑 Nhạy cảm ({0})</button>", secretCount));
         if (deleted.Count > 0) chips.Append(Loc.F("<button class=\"chip\" data-t=\"deleted\" onclick=\"setChip(this)\">🗑 Đã xóa ({0})</button>", deleted.Count));
         string chipBar = chips.ToString();
 
@@ -200,6 +209,8 @@ internal static class OfflinePageBuilder
                 .chip { border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:16px; padding:4px 12px; font:inherit; font-size:12.5px; cursor:pointer; }
                 .chip:hover { border-color:var(--accent); }
                 .chip.on { background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
+                mark { background:var(--accent-soft); color:inherit; border-radius:3px; padding:0 1px; }
+                .label.secret { background:#fde7e9; color:#b3261e; }
                 .chip.swatch { width:24px; height:24px; padding:0; border-radius:50%; background:var(--c); }
                 .chip.swatch.on { outline:2px solid var(--accent); outline-offset:2px; }
                 .card.deleted { opacity:.78; border-style:dashed; }
@@ -233,10 +244,24 @@ internal static class OfflinePageBuilder
                   chipT = btn.dataset.t; chipV = btn.dataset.v || '';
                   filterNotes(document.getElementById('q').value);
                 }
+                let curTerm = '';
+                const fold = s => Array.from(s || '').map(c => {
+                  const n = c.normalize('NFD');
+                  let d = (n.length > 1 && /[\u0300-\u036f]/.test(n[1])) ? n[0] : c;
+                  if (d === 'đ' || d === 'Đ') d = 'd';
+                  const l = d.toLowerCase();
+                  return l.length === d.length ? l : d;
+                }).join('');
                 function chipOk(el) {
                   const isDel = el.dataset.deleted === '1';
                   if (chipT === 'deleted') return isDel;
-                  if (isDel) return false;
+                  if (isDel) return chipT === 'all' && curTerm.length > 0;   // đang tìm kiếm thì kết quả gồm cả ghi chú đã xóa
+                  if (chipT === 'new') {
+                    const f = el.dataset.first || '';
+                    if (!f) return false;
+                    return (Date.now() - Date.parse(f.replace(' ', 'T'))) <= Number(chipV) * 86400000;
+                  }
+                  if (chipT === 'secret') return el.dataset.secret === '1';
                   if (chipT === 'pinned') return el.dataset.pinned === '1';
                   if (chipT === 'label') return (el.dataset.labels || '').split('|').includes(chipV);
                   if (chipT === 'color') return el.dataset.color === chipV;
@@ -250,11 +275,40 @@ internal static class OfflinePageBuilder
                   const id = btn.closest('.card').getAttribute('data-id');
                   if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('pushback:' + id);
                 }
+                function clearMarks() {
+                  document.querySelectorAll('mark').forEach(m => { const p = m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); });
+                }
+                function markNode(root, ft) {
+                  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                  const nodes = [];
+                  while (walker.nextNode()) nodes.push(walker.currentNode);
+                  for (const node of nodes) {
+                    const text = node.nodeValue, f = fold(text);
+                    if (f.length !== text.length) continue;
+                    let from = 0, idx;
+                    const frag = document.createDocumentFragment();
+                    let any = false;
+                    while ((idx = f.indexOf(ft, from)) >= 0) {
+                      any = true;
+                      frag.appendChild(document.createTextNode(text.slice(from, idx)));
+                      const m = document.createElement('mark');
+                      m.textContent = text.slice(idx, idx + ft.length);
+                      frag.appendChild(m);
+                      from = idx + ft.length;
+                    }
+                    if (any) { frag.appendChild(document.createTextNode(text.slice(from))); node.parentNode.replaceChild(frag, node); }
+                  }
+                }
                 function filterNotes(q) {
                   const term = (q || '').trim().toLowerCase();
+                  curTerm = term;
+                  const ft = fold(term);
+                  clearMarks();
                   let shown = 0;
                   document.querySelectorAll('.card').forEach(el => {
-                    const ok = chipOk(el) && (el.getAttribute('data-search') || '').includes(term);
+                    if (el._f === undefined) el._f = fold(el.getAttribute('data-search') || '');
+                    const ok = chipOk(el) && el._f.includes(ft);
+                    if (ok && ft) el.querySelectorAll('h3, .text, .checklist li span:last-child').forEach(n => markNode(n, ft));
                     el.style.display = ok ? '' : 'none';
                     if (ok) shown++;
                   });

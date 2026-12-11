@@ -47,6 +47,12 @@ internal sealed class AppSettings
 
     /// <summary>Hiện thông báo (bong bóng khay) khi có cảnh báo quan trọng.</summary>
     public bool Notify { get; set; } = true;
+    /// <summary>Cảnh báo khi ghi chú có vẻ chứa mật khẩu/khóa/số thẻ.</summary>
+    public bool WarnSecrets { get; set; } = true;
+    /// <summary>Tự hỏi GitHub Releases xem có bản mới (không gửi dữ liệu người dùng).</summary>
+    public bool CheckUpdates { get; set; } = true;
+    public string LastUpdateCheck { get; set; } = string.Empty;
+    public string SkippedVersion { get; set; } = string.Empty;
 
     /// <summary>Phím tắt toàn cục Ctrl+Alt+K để mở app.</summary>
     public bool HotkeyEnabled { get; set; } = true;

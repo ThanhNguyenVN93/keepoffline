@@ -19,6 +19,9 @@ internal sealed class SettingsForm : Form
     private readonly Label _lockState = new() { AutoSize = true, Margin = new Padding(0, 0, 0, 8) };
     private readonly CheckBox _toTray = new() { Text = Loc.T("Đóng cửa sổ thì thu xuống khay hệ thống (vẫn đồng bộ nền)"), AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
     private readonly CheckBox _keepDeleted = new() { Text = Loc.T("Giữ ghi chú đã xóa/sửa trên Keep ở bản Offline"), AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0) };
+    private readonly CheckBox _warnSecrets = new() { Text = Loc.T("Cảnh báo ghi chú có vẻ chứa mật khẩu/khóa/số thẻ"), AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 4) };
+    private readonly CheckBox _checkUpdates = new() { Text = Loc.T("Tự kiểm tra bản mới trên GitHub (mỗi ngày một lần)"), AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 4) };
+    private readonly Label _updateState = new() { AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 8, 0, 0) };
     private readonly CheckBox _notify = new() { Text = Loc.T("Hiện thông báo khi có cảnh báo quan trọng"), AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 0, 0, 4) };
     private readonly CheckBox _hotkey = new() { Text = Loc.T("Phím tắt toàn cục Ctrl+Alt+K mở/ẩn app"), AutoSize = true, Margin = new Padding(0, 0, 0, 4) };
     private readonly CheckBox _lockOnWin = new() { Text = Loc.T("Tự khóa app khi Windows khóa màn hình hoặc ngủ"), AutoSize = true };
@@ -74,6 +77,7 @@ internal sealed class SettingsForm : Form
 
         var noti = DialogKit.Card(Loc.T("Thông báo & phím tắt"), CardWidth);
         noti.Controls.Add(_notify);
+        noti.Controls.Add(_warnSecrets);
         noti.Controls.Add(_hotkey);
         noti.Controls.Add(_lockOnWin);
         noti.Controls.Add(DialogKit.Hint(Loc.T("Cảnh báo gồm: snapshot bị chặn do sụt giảm, sao lưu/đẩy lên Keep lỗi. Nếu Ctrl+Alt+K đã bị app khác dùng thì app tự chuyển sang Ctrl+Alt+Shift+K."), CardWidth - 32));
@@ -127,6 +131,15 @@ internal sealed class SettingsForm : Form
         sec.Controls.Add(DialogKit.Hint(Loc.T("Nút Khóa ngay ở thanh bên khóa app tức thì. Quên mật khẩu thì không mở lại được app; khi đó xóa file settings.json trong thư mục dữ liệu (ghi chú vẫn còn)."), CardWidth - 32));
         body.Controls.Add(sec);
 
+        var upd = DialogKit.Card(Loc.T("Cập nhật"), CardWidth);
+        upd.Controls.Add(_checkUpdates);
+        var updBtn = new FlatButton(Loc.T("Kiểm tra bản mới ngay")) { Margin = new Padding(0, 6, 0, 0) };
+        updBtn.Click += async (_, _) => await CheckUpdateNowAsync(updBtn);
+        upd.Controls.Add(updBtn);
+        upd.Controls.Add(_updateState);
+        _updateState.Text = Loc.F("Phiên bản đang dùng: {0}", UpdateChecker.Current.ToString(3));
+        body.Controls.Add(upd);
+
         var data = DialogKit.Card(Loc.T("Dữ liệu"), CardWidth);
         var open = new FlatButton(Loc.T("Mở thư mục dữ liệu")) { Margin = new Padding(0) };
         open.Click += (_, _) =>
@@ -149,6 +162,8 @@ internal sealed class SettingsForm : Form
         _toTray.Checked = settings.MinimizeToTray;
         _keepDeleted.Checked = settings.KeepDeleted;
         _notify.Checked = settings.Notify;
+        _warnSecrets.Checked = settings.WarnSecrets;
+        _checkUpdates.Checked = settings.CheckUpdates;
         _hotkey.Checked = settings.HotkeyEnabled;
         _lockOnWin.Checked = settings.LockOnWindowsLock;
         _startWithWin.Checked = StartupManager.IsEnabled();
@@ -177,6 +192,30 @@ internal sealed class SettingsForm : Form
         if (typed == null) return false;
         if (typed != current) { MessageBox.Show(this, Loc.T("Sai mật khẩu sao lưu hiện tại."), "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
         return true;
+    }
+
+    private async System.Threading.Tasks.Task CheckUpdateNowAsync(FlatButton btn)
+    {
+        btn.Enabled = false;
+        _updateState.Text = Loc.T("Đang kiểm tra...");
+        var r = await UpdateChecker.CheckAsync();
+        btn.Enabled = true;
+        switch (r.State)
+        {
+            case UpdateState.Newer:
+                _updateState.Text = Loc.F("Có bản mới {0} (đang dùng {1}). Mở trang tải?", r.Latest, UpdateChecker.Current.ToString(3));
+                if (MessageBox.Show(this, _updateState.Text, "Keep Offline", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                {
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(r.Url) { UseShellExecute = true }); } catch { }
+                }
+                break;
+            case UpdateState.UpToDate:
+                _updateState.Text = Loc.F("Bạn đang dùng bản mới nhất ({0}).", UpdateChecker.Current.ToString(3));
+                break;
+            default:
+                _updateState.Text = Loc.T("Không kiểm tra được (chưa có bản phát hành công khai, repo riêng tư hoặc mất mạng).");
+                break;
+        }
     }
 
     private void ClearBackupPassword()
@@ -255,6 +294,8 @@ internal sealed class SettingsForm : Form
         _settings.LockMinutes = (int)_lockMinutes.Value;
         _settings.KeepDeleted = _keepDeleted.Checked;
         _settings.Notify = _notify.Checked;
+        _settings.WarnSecrets = _warnSecrets.Checked;
+        _settings.CheckUpdates = _checkUpdates.Checked;
         _settings.HotkeyEnabled = _hotkey.Checked;
         _settings.LockOnWindowsLock = _lockOnWin.Checked;
         _settings.BackupDir = _backupDir.Text.Trim();
