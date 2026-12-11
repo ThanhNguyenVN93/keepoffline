@@ -164,8 +164,20 @@ internal sealed class SettingsForm : Form
             + (string.IsNullOrEmpty(_settings.LastBackup) ? "" : " · Lần gần nhất: " + _settings.LastBackup);
     }
 
+    /// <summary>Đã có mật khẩu sao lưu thì phải nhập đúng mật khẩu hiện tại mới được đổi/bỏ (tránh người ngồi trước máy đang mở app gỡ mất).</summary>
+    private bool ConfirmCurrentBackupPassword()
+    {
+        string? current = AutoBackup.GetPassword(_settings);
+        if (current == null) return true;
+        string? typed = PromptForm.Ask(this, "Mật khẩu sao lưu hiện tại", "Nhập mật khẩu sao lưu hiện tại để tiếp tục:", "", password: true);
+        if (typed == null) return false;
+        if (typed != current) { MessageBox.Show(this, "Sai mật khẩu sao lưu hiện tại.", "Keep Offline", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+        return true;
+    }
+
     private void ClearBackupPassword()
     {
+        if (!ConfirmCurrentBackupPassword()) return;
         var ok = MessageBox.Show(this, "Bỏ mật khẩu sao lưu?\n\nTừ giờ sao lưu tự động chỉ lưu bản DPAPI (chỉ mở được trên Windows và tài khoản này). Các gói .keepoffline đã tạo vẫn mở bằng mật khẩu cũ.",
             "Keep Offline", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (ok != DialogResult.Yes) return;
@@ -176,6 +188,7 @@ internal sealed class SettingsForm : Form
 
     private void SetBackupPassword()
     {
+        if (!ConfirmCurrentBackupPassword()) return;
         string? pw = PromptForm.Ask(this, "Mật khẩu sao lưu", (AutoBackup.GetPassword(_settings) != null ? "Nhập mật khẩu sao lưu MỚI (các gói cũ vẫn mở bằng mật khẩu cũ):" : "Đặt mật khẩu cho các gói sao lưu (nhớ kỹ, không khôi phục được):"), "", password: true);
         if (string.IsNullOrEmpty(pw)) return;
         string? pw2 = PromptForm.Ask(this, "Nhập lại mật khẩu", "Nhập lại mật khẩu để xác nhận:", "", password: true);
