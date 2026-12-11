@@ -315,7 +315,7 @@ internal static class LocEn
         { "Báo lỗi / góp ý", "Report a bug / feedback" },
         { "Phiên bản {0}", "Version {0}" },
         { "Chạy Google Keep online và sao lưu ghi chú offline, mã hóa DPAPI, chỉ xem. Mã nguồn mở.", "Runs Google Keep online and backs up notes offline, DPAPI-encrypted, view-only. Open source." },
-        { "Trang dự án (GitHub)", "Project page (GitHub)" },
+        { "Trang GitHub", "GitHub page" },
         { "Mở thư mục log", "Open log folder" },
         { "Báo lỗi mở trang Issues trên GitHub, đã điền sẵn phiên bản và Windows. Không có ghi chú hay log nào được gửi đi; nếu cần, đính kèm file log thủ công (và che thông tin riêng tư).", "Report opens GitHub Issues with the version and Windows pre-filled. No notes or logs are sent; if needed, attach the log file manually (and redact private info)." },
         { "Có bản mới {0} (đang dùng {1}).", "New version {0} available (you have {1})." },

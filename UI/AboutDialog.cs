@@ -15,26 +15,37 @@ internal sealed class AboutDialog : Form
     public AboutDialog()
     {
         var p = Theme.Current;
-        DialogKit.Setup(this, Loc.T("Giới thiệu"), 480, 360);
+        DialogKit.Setup(this, Loc.T("Giới thiệu"), 520, 340);
         DialogKit.AddHeader(this, "Keep Offline");
         var (ok, cancel) = DialogKit.AddFooter(this, Loc.T("Đóng"));
         cancel.Visible = false;
 
-        var body = DialogKit.Body();
-        body.Padding = new Padding(20, 10, 20, 10);
-        body.Controls.Add(new Label { AutoSize = true, ForeColor = p.Text, Font = new Font("Segoe UI Semibold", 10f), Text = Loc.F("Phiên bản {0}", UpdateChecker.Current.ToString(3)) });
-        body.Controls.Add(DialogKit.Hint(Loc.T("Chạy Google Keep online và sao lưu ghi chú offline, mã hóa DPAPI, chỉ xem. Mã nguồn mở."), 420));
+        var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(24, 16, 24, 8) };
+        var ver = new Label { Dock = DockStyle.Top, Height = 28, ForeColor = p.Text, Font = new Font("Segoe UI Semibold", 11f), Text = Loc.F("Phiên bản {0}", UpdateChecker.Current.ToString(3)) };
+        var desc = new Label { Dock = DockStyle.Top, Height = 44, ForeColor = p.Muted, Text = Loc.T("Chạy Google Keep online và sao lưu ghi chú offline, mã hóa DPAPI, chỉ xem. Mã nguồn mở.") };
 
-        var row = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0, 10, 0, 0) };
-        var repo = new FlatButton(Loc.T("Trang dự án (GitHub)")) { Margin = new Padding(0, 0, 8, 0) };
-        repo.Click += (_, _) => Open(RepoUrl);
-        var report = new FlatButton(Loc.T("Báo lỗi / góp ý")) { Margin = new Padding(0, 0, 8, 0) };
-        report.Click += (_, _) => Open(ReportUrl());
-        var logs = new FlatButton(Loc.T("Mở thư mục log")) { Margin = new Padding(0) };
-        logs.Click += (_, _) => { try { Process.Start("explorer.exe", Log.Dir); } catch { } };
-        row.Controls.AddRange(new Control[] { repo, report, logs });
+        // Ba nút đều nhau trên một hàng
+        var row = new TableLayoutPanel { Dock = DockStyle.Top, Height = 42, ColumnCount = 3, RowCount = 1, Padding = new Padding(0, 4, 0, 0) };
+        for (int c = 0; c < 3; c++) row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
+        FlatButton Btn(string text, Action act, int col)
+        {
+            var b = new FlatButton(text) { Dock = DockStyle.Fill, AutoSize = false, Margin = new Padding(col == 0 ? 0 : 4, 0, col == 2 ? 0 : 4, 0) };
+            b.Click += (_, _) => act();
+            row.Controls.Add(b, col, 0);
+            return b;
+        }
+        Btn(Loc.T("Trang GitHub"), () => Open(RepoUrl), 0);
+        Btn(Loc.T("Báo lỗi / góp ý"), () => Open(ReportUrl()), 1);
+        Btn(Loc.T("Mở thư mục log"), () => { try { Process.Start("explorer.exe", Log.Dir); } catch { } }, 2);
+
+        var note = new Label { Dock = DockStyle.Top, Height = 62, ForeColor = p.Muted, Font = new Font("Segoe UI", 8.5f), Padding = new Padding(0, 12, 0, 0),
+            Text = Loc.T("Báo lỗi mở trang Issues trên GitHub, đã điền sẵn phiên bản và Windows. Không có ghi chú hay log nào được gửi đi; nếu cần, đính kèm file log thủ công (và che thông tin riêng tư).") };
+
+        // Dock.Top: control add sau nằm trên → thêm theo thứ tự ngược
+        body.Controls.Add(note);
         body.Controls.Add(row);
-        body.Controls.Add(DialogKit.Hint(Loc.T("Báo lỗi mở trang Issues trên GitHub, đã điền sẵn phiên bản và Windows. Không có ghi chú hay log nào được gửi đi; nếu cần, đính kèm file log thủ công (và che thông tin riêng tư)."), 420));
+        body.Controls.Add(desc);
+        body.Controls.Add(ver);
         Controls.Add(body);
         body.BringToFront();
     }
