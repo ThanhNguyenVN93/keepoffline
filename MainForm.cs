@@ -197,7 +197,7 @@ public sealed class MainForm : Form
     {
         var menu = new ContextMenuStrip();
         // Dựng lại mỗi lần mở để phản ánh tài khoản hiện có, trạng thái khóa và tài khoản đang chọn
-        menu.Opening += (_, _) =>
+        Action rebuild = () =>
         {
             menu.Items.Clear();
             menu.Items.Add("Mở Keep Offline", null, (_, _) => ShowFromTray());
@@ -217,14 +217,21 @@ public sealed class MainForm : Form
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Thoát hẳn", null, (_, _) => { _reallyExit = true; Close(); });
         };
+        rebuild();
         _tray = new NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
             Text = "Keep Offline",
-            ContextMenuStrip = menu,
             Visible = true
         };
         _tray.DoubleClick += (_, _) => ShowFromTray();
+        // Tự hiện menu khi chuột phải để dựng lại danh sách theo trạng thái hiện tại (ContextMenuStrip gán sẵn không tự cập nhật kích thước)
+        _tray.MouseUp += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Right) return;
+            rebuild();
+            menu.Show(Cursor.Position);
+        };
         FormClosed += (_, _) => { _tray.Visible = false; _tray.Dispose(); };
     }
 
