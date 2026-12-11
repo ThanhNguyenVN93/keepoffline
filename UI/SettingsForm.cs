@@ -24,6 +24,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _startWithWin = new() { Text = "Khởi động cùng Windows (ẩn dưới khay hệ thống)", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
     private readonly TextBox _backupDir = new() { Width = 250, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
     private readonly NumericUpDown _backupHours = new() { Width = 72, Minimum = 0, Maximum = 720, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 2, 8, 0), BackColor = Theme.Current.Input, ForeColor = Theme.Current.Text };
+    private readonly FlatButton _bkClear = new FlatButton("Bỏ mật khẩu");
     private readonly FlatButton _bkPw = new FlatButton("Đặt mật khẩu sao lưu…");
     private readonly Label _backupState = new() { AutoSize = true, MaximumSize = new Size(CardWidth - 32, 0), Margin = new Padding(0, 6, 0, 0) };
     private readonly CheckBox _startOffline = new() { Text = "Mở ở chế độ Offline khi khởi động", AutoSize = true };
@@ -91,8 +92,13 @@ internal sealed class SettingsForm : Form
         var bkPw = _bkPw; bkPw.Margin = new Padding(0);
         bkPw.Click += (_, _) => SetBackupPassword();
         bk.Controls.Add(bkRow2);
-        bkPw.Margin = new Padding(0, 8, 0, 0);
-        bk.Controls.Add(bkPw);
+        var bkBtns = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0, 8, 0, 0), BackColor = Color.Transparent };
+        bkPw.Margin = new Padding(0, 0, 8, 0);
+        bkBtns.Controls.Add(bkPw);
+        _bkClear.Margin = new Padding(0);
+        _bkClear.Click += (_, _) => ClearBackupPassword();
+        bkBtns.Controls.Add(_bkClear);
+        bk.Controls.Add(bkBtns);
         bk.Controls.Add(_backupState);
         bk.Controls.Add(DialogKit.Hint("Mỗi tài khoản một gói .keepoffline (mã hóa bằng mật khẩu này, mở được ở máy khác), giữ 10 bản gần nhất. Thư mục chọn bị lỗi thì tự dùng thư mục mặc định; chưa đặt mật khẩu thì lưu bản DPAPI (chỉ mở được ở Windows này).", CardWidth - 32));
         body.Controls.Add(bk);
@@ -149,9 +155,20 @@ internal sealed class SettingsForm : Form
     private void RefreshBackupState()
     {
         bool has = AutoBackup.GetPassword(_settings) != null;
+        _bkClear.Visible = has;
         _bkPw.Text = has ? "Đổi mật khẩu sao lưu…" : "Đặt mật khẩu sao lưu…";
         _backupState.Text = (has ? "🔑 Đã đặt mật khẩu sao lưu" : "⚠ Chưa đặt mật khẩu sao lưu")
             + (string.IsNullOrEmpty(_settings.LastBackup) ? "" : " · Lần gần nhất: " + _settings.LastBackup);
+    }
+
+    private void ClearBackupPassword()
+    {
+        var ok = MessageBox.Show(this, "Bỏ mật khẩu sao lưu?\n\nTừ giờ sao lưu tự động chỉ lưu bản DPAPI (chỉ mở được trên Windows và tài khoản này). Các gói .keepoffline đã tạo vẫn mở bằng mật khẩu cũ.",
+            "Keep Offline", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (ok != DialogResult.Yes) return;
+        _settings.BackupPasswordProtected = "";
+        _settings.Save();
+        RefreshBackupState();
     }
 
     private void SetBackupPassword()
